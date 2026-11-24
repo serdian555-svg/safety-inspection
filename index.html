@@ -763,7 +763,8 @@ async function driveUploadFile(file,folderId,fileName){
       setLoginUI(false);
       alert('구글 드라이브 로그인이 만료됐어요. 다시 로그인해주세요!');
     }
-    throw new Error(data.error.message);
+    var upErr=new Error(data.error.message);upErr.code=data.error.code;
+    throw upErr;
   }
   return data;
 }
@@ -784,7 +785,12 @@ async function driveFindFile(name,parentId){
 async function driveUpsertFile(blob,folderId,fileName){
   var id=await driveFindFile(fileName,folderId);
   if(!id)return driveUploadFile(blob,folderId,fileName);
-  var resp=await fetch('https://www.googleapis.com/upload/drive/v3/files/'+id+'?uploadType=media',{
+  return drivePatchFile(blob,id);
+}
+
+// 파일 번호(id)를 알 때 내용만 바꾸기. trashed(휴지통 여부)도 함께 받아 본다.
+async function drivePatchFile(blob,id){
+  var resp=await fetch('https://www.googleapis.com/upload/drive/v3/files/'+id+'?uploadType=media&fields=id,trashed',{
     method:'PATCH',
     headers:{'Authorization':'Bearer '+accessToken,'Content-Type':blob.type||'application/octet-stream'},
     body:blob
@@ -797,9 +803,60 @@ async function driveUpsertFile(blob,folderId,fileName){
       localStorage.removeItem('gd_expiry');
       setLoginUI(false);
     }
-    throw new Error(data.error.message);
+    var pErr=new Error(data.error.message);pErr.code=data.error.code;
+    throw pErr;
   }
   return data;
+}
+
+// ===== 폴더·파일 위치 메모 (핸드폰 브라우저에 저장, 6개월 안 쓰면 자동 삭제) =====
+// 매번 기술지도관련 → 연도 → 현장 → 날짜 폴더를 차례로 찾지 않도록, 찾은 위치(id)를 기억해 둔다.
+// 메모가 틀리면(폴더 삭제·휴지통) 지우고 처음부터 다시 찾는다.
+var LOC_KEY='gd_loc_memo';
+var LOC_MAX_AGE=183*24*60*60*1000; // 약 6개월
+var locVerified={}; // 이번에 앱을 연 뒤 살아 있는 것으로 확인한 폴더
+function locAll(){try{return JSON.parse(localStorage.getItem(LOC_KEY)||'{}')||{};}catch(e){return{};}}
+function locSave(all){try{localStorage.setItem(LOC_KEY,JSON.stringify(all));}catch(e){}}
+function locGet(k){var v=locAll()[k];return v?v.id:null;}
+function locSet(k,id){var all=locAll();all[k]={id:id,t:Date.now()};locSave(all);}
+function locDel(k){var all=locAll();if(all[k]){delete all[k];locSave(all);}}
+function locPrune(){
+  var all=locAll(),now=Date.now(),changed=false;
+  Object.keys(all).forEach(function(k){if(!all[k]||!all[k].t||now-all[k].t>LOC_MAX_AGE){delete all[k];changed=true;}});
+  if(changed)locSave(all);
+}
+// 폴더가 아직 있고 휴지통에 없는지 (없으면 false)
+async function driveAlive(id){
+  var resp=await fetch('https://www.googleapis.com/drive/v3/files/'+id+'?fields=id,trashed',{
+    headers:{'Authorization':'Bearer '+accessToken}
+  });
+  var data=await resp.json();
+  if(data.error){
+    if(data.error.code===404)return false;
+    var aErr=new Error(data.error.message);aErr.code=data.error.code;throw aErr;
+  }
+  return !data.trashed;
+}
+// 현장·날짜(·구분) 폴더 위치: 메모가 있으면 바로 쓰고, 없거나 틀리면 차례로 찾아서 메모한다.
+async function getTargetFolder(site,folderName,subName){
+  var key='f|'+getSiteFolderName(site).folderName+'|'+folderName+'|'+(subName||'');
+  var id=locGet(key);
+  if(id){
+    if(locVerified[id]){locSet(key,id);return id;}
+    if(await driveAlive(id)){locVerified[id]=true;locSet(key,id);return id;}
+    locDel(key);
+  }
+  var siteFolder=await getSiteFolder(site);
+  var dateFolder=await getSubFolder(folderName,siteFolder);
+  var target=subName?await getSubFolder(subName,dateFolder):dateFolder;
+  locVerified[target]=true;locSet(key,target);
+  return target;
+}
+// 메모가 틀린 것으로 드러났을 때 (올리기 404) 메모와 이번 회차 캐시를 지운다
+function forgetTarget(site,folderName,subName,id){
+  locDel('f|'+getSiteFolderName(site).folderName+'|'+folderName+'|'+(subName||''));
+  delete locVerified[id];
+  subFolderCache={};siteFolderCache={};yearFolderCache={};rootFolderId=null;
 }
 
 // 폴더 ID 캐시
@@ -878,12 +935,18 @@ async function createSiteFolder(site){
 async function uploadPhotos(files,site,dateStr,isUnscheduled,subName){
   if(!accessToken){console.warn('업로드 실패: 로그인 필요');return;}
   try{
-    var siteFolder=await getSiteFolder(site);
     var folderName=isUnscheduled?'(미실시)'+dateStr:dateStr;
-    var dateFolder=await getSubFolder(folderName,siteFolder);
-    var target=subName?await getSubFolder(subName,dateFolder):dateFolder;
+    var target=await getTargetFolder(site,folderName,subName);
     for(var i=0;i<files.length;i++){
-      await driveUploadFile(files[i],target,null);
+      try{
+        await driveUploadFile(files[i],target,null);
+      }catch(up){
+        if(up.code!==404)throw up;
+        // 메모해 둔 폴더가 없어졌다 → 메모를 지우고 다시 찾아서 한 번 더 올린다
+        forgetTarget(site,folderName,subName,target);
+        target=await getTargetFolder(site,folderName,subName);
+        await driveUploadFile(files[i],target,null);
+      }
     }
   }catch(e){
     console.error('사진 업로드 오류:',e);
@@ -935,6 +998,17 @@ function fillProg(){
     if(!p.drive)res.className='prog-res err';
   } else res.textContent='';
 }
+// 그 날짜에 등록된 그 현장 일정 (객체가 바뀌어도 날짜·현장으로 다시 찾는다)
+function findSlot(date,siteId){
+  var arr=sch[date]||[];
+  for(var i=0;i<arr.length;i++){if(arr[i].siteId===siteId)return arr[i];}
+  return null;
+}
+// 지금 열려 있는 팝업이 그 날짜·그 현장인지
+function isSameSlot(date,siteId){
+  var cur=(sch[selDate]||[])[selIdx];
+  return selDate===date&&selSiteId===siteId&&!!cur&&cur.siteId===siteId;
+}
 async function saveProg(){
   var e=(sch[selDate]||[])[selIdx];var s=gS(selSiteId);var date=selDate;
   if(!e||!s)return;
@@ -957,7 +1031,7 @@ async function saveProg(){
     // 버튼을 누른 그 순간에 물어야 구글 로그인 창이 막히지 않는다
     if(confirm('구글 로그인이 안 되어 있어 드라이브에 저장하지 못했어요.\n지금 로그인할까요?\n(로그인하면 드라이브에 바로 이어서 저장합니다)')){
       afterLogin=function(){
-        if(selDate===date&&(sch[selDate]||[])[selIdx]===e)saveProg();
+        if(isSameSlot(date,s.id))saveProg();
         else res.textContent='로그인됨 · 그 현장에서 [공정 정보 저장]을 한 번 더 눌러주세요';
       };
       try{handleLogin();}catch(err){afterLogin=null;res.textContent='로그인 창을 열지 못했어요: '+err.message;}
@@ -967,13 +1041,40 @@ async function saveProg(){
   res.className='prog-res';res.textContent='드라이브에 저장 중...';
   var btn=document.getElementById('pg-save');btn.disabled=true;
   try{
-    var siteFolder=await getSiteFolder(s);
-    var dateFolder=await getSubFolder(date,siteFolder);
     var body={'현장':s.name,'날짜':date,'진행률':rate,'현재공정':cur,'향후공정':nxt,'비고':note,'입력시각':p.at};
     var blob=new Blob([JSON.stringify(body,null,1)],{type:'application/json'});
-    await driveUpsertFile(blob,dateFolder,PROG_FILE);
-    p.drive=true;saveData();
-    if(selDate===date&&(sch[selDate]||[])[selIdx]===e){res.className='prog-res ok';res.textContent='✓ 앱 + 드라이브 저장 완료 ('+p.at+')';}
+    // 이 현장·날짜의 공정정보.json 위치를 메모해 두었으면 바로 덮어쓴다 (드라이브에 1번만 보냄)
+    var fkey='p|'+getSiteFolderName(s).folderName+'|'+date;
+    var fid=locGet(fkey),done=false;
+    if(fid){
+      try{
+        var pr=await drivePatchFile(blob,fid);
+        if(pr&&!pr.trashed){locSet(fkey,fid);done=true;}
+        else locDel(fkey);
+      }catch(pe){
+        if(pe.code!==404)throw pe;
+        locDel(fkey);
+      }
+    }
+    if(!done){
+      var dateFolder=await getTargetFolder(s,date,null);
+      var up;
+      try{up=await driveUpsertFile(blob,dateFolder,PROG_FILE);}
+      catch(ue){
+        if(ue.code!==404)throw ue;
+        forgetTarget(s,date,null,dateFolder);
+        dateFolder=await getTargetFolder(s,date,null);
+        up=await driveUpsertFile(blob,dateFolder,PROG_FILE);
+      }
+      if(up&&up.id)locSet(fkey,up.id);
+    }
+    // Firebase가 저장 직후 데이터를 새로 내려보내면 sch 안의 일정이 새 객체로 바뀐다.
+    // 그래서 처음 잡아 둔 e/p가 아니라, 지금 sch에 있는 그 날짜·그 현장 일정을 다시 찾아 표시한다.
+    p.drive=true;
+    var cur2=findSlot(date,s.id);
+    if(cur2&&cur2.prog&&cur2.prog.at===p.at)cur2.prog.drive=true;
+    saveData();renderDS();
+    if(isSameSlot(date,s.id)){res.className='prog-res ok';res.textContent='✓ 앱 + 드라이브 저장 완료 ('+p.at+')';}
   }catch(err){
     res.className='prog-res err';
     res.textContent='앱에 저장됨 · 드라이브 저장 실패: '+((err&&err.message)||'알 수 없는 오류');
@@ -2397,6 +2498,7 @@ function saveData(){
 }
 
 // 초기화
+locPrune(); // 6개월 넘게 안 쓴 폴더 위치 메모 정리
 initFirebase();
 initSplitBtn();
 
