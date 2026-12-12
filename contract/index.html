@@ -249,7 +249,7 @@ details summary{cursor:pointer;color:var(--pri);font-weight:600}
 
 <div class="card">
   <h2>단계별 서류</h2>
-  <div class="note">기관·담당자에 맞는 서식이 미리 체크됩니다. 더 필요한 서식은 체크하고, 필요 없는 서식은 체크를 빼세요. 체크한 서식이 번호 순서대로 하나의 PDF가 됩니다. K2B 계약서는 따로 출력합니다. 직인 자리는 "(인)"만 두고, 출력한 뒤 찍습니다.</div>
+  <div class="note">기관·담당자에 맞는 서식이 미리 체크됩니다. 더 필요한 서식은 체크하고, 필요 없는 서식은 체크를 빼세요. 체크한 서식이 번호 순서대로 하나의 PDF가 됩니다. K2B 계약서·완료증명서는 K2B에서 따로 출력합니다. 직인 자리는 "(인)"만 두고, 출력한 뒤 찍습니다.</div>
   <div class="stages" id="stages" style="margin-top:10px"></div>
   <div class="sticky-save">
     <button class="pri" onclick="saveContract()">저장</button>
@@ -416,11 +416,14 @@ function docsFor(c,stage){
     else if(c.cat==='도청'||c.cat==='교육청'){
       add('착수내역서 (갑지·내역·일위대가·인건비)',c.design?'발주처 설계 내역을 90%로 맞춤':'⚠ 발주처 설계 내역을 아직 안 받음');
     }else add('착수내역서 (갑지·내역·일위대가·인건비)','우리가 직접 작성');
+    if(yong)L.push({info:true,t:'용역 건 착공(착수) 내역서는 담당자마다 양식이 다릅니다. 담당자가 보낸 계약 내역서를 받아 그 담당자 양식대로 착공 내역서로 바꿔야 합니다(Claude에게 요청).'+
+      (off&&off.naeForm?' · 이 담당자 양식: '+off.naeForm:' · 담당자 화면의 "착공 내역서 양식"에 이 담당자 양식(파일 위치 등)을 적어 두면 다음부터 여기 보입니다.')});
     if(c.cat==='국방부'){add('표지');add('총괄표');add('산출내역서');}
     ex.forEach(function(x){add(x,'담당자 추가 서류');});
     return L;
   }
   if(stage==='완료'){
+    L.push({info:true,t:'K2B 완료증명서는 K2B에서 직접 출력해 따로 첨부합니다 (이 PDF에는 넣지 않음).'});
     if(gm)add('공문(완료서류)');
     add('완료계');add('완료검사원');
     if(!yong){add('내역서1');add('내역서2');}
@@ -553,7 +556,7 @@ function buildMethodGrid(){
   var h='';
   STAGES.forEach(function(s){
     h+='<label>'+s+' 제출 방법'+methodSelectHtml('id="m-'+s+'"','')+'</label>'+
-       '<label>'+s+' 공문 번호<span style="display:flex;gap:4px"><input id="n-'+s+'" placeholder="공문 2026-0000" oninput="renderStages()"><button class="sm" type="button" onclick="assignNo(\''+s+'\')">받기</button></span></label>';
+       '<label>'+s+' 공문 번호<span style="display:flex;gap:4px"><input id="n-'+s+'" placeholder="공문 2026-000-'+(STAGES.indexOf(s)+1)+'" oninput="renderStages()"><button class="sm" type="button" onclick="assignNo(\''+s+'\')">받기</button></span></label>';
   });
   $('method-grid').innerHTML=h;
 }
@@ -847,16 +850,13 @@ function requestStage(s){
 }
 function setStatus(s,v){readForm();cur.status[s]=v;renderStages();dirty=true;}
 function assignNo(s,silent){
-  if(!DATA){
-    if(silent)return;
-    if(!accessToken)showLoginPop('공문 번호를 받으려면 구글 로그인이 필요해요.<br>계약 대장에서 마지막 공문 번호를 확인해야 다음 번호를 줄 수 있어요. 로그인한 뒤 [받기]를 다시 눌러 주세요.');
-    else alert('계약 대장을 불러오는 중입니다. 잠시 후 [받기]를 다시 눌러 주세요.');
-    return;
-  }
-  var y=String(new Date().getFullYear()),last=DATA.docSeq[y]||0;
-  if($('n-'+s).value&&!silent&&!confirm(s+' 공문 번호가 이미 있습니다. 새 번호로 바꿀까요?'))return;
-  last+=1;DATA.docSeq[y]=last;
-  var no='공문 '+y+'-'+String(last).padStart(4,'0');
+  // 공문 번호 = 공문 <계약 연도>-<계약번호 세 자리>-<단계 번호>  (계약 1·착수 2·완료 3·청구 4)
+  var m=/^\s*(\d{2})-0*(\d+)\s*$/.exec($('f-no').value||'');
+  if(!m){if(!silent)alert('계약번호(회사)를 먼저 넣어 주세요. 예: 26-110');return;}
+  var no='공문 20'+m[1]+'-'+m[2].padStart(3,'0')+'-'+(STAGES.indexOf(s)+1);
+  var old=$('n-'+s).value;
+  if(old===no)return;
+  if(old&&(silent||!confirm(s+' 공문 번호가 이미 있습니다.\n지금: '+old+'\n새 번호: '+no+'\n바꿀까요?')))return;
   $('n-'+s).value=no;readForm();renderStages();dirty=true;
 }
 
@@ -950,6 +950,7 @@ function renderOfficers(){
     STAGES.forEach(function(s){h+='<label>'+s+' 추가 서류 (쉼표로)<input data-i="'+i+'" data-k="x.'+s+'" value="'+esc(((o.extras||{})[s]||[]).join(', '))+'"></label>';});
     STAGES.forEach(function(s){h+='<label>'+s+' 부수<input inputmode="numeric" data-i="'+i+'" data-k="c.'+s+'" value="'+esc((o.copies||{})[s]||'')+'" placeholder="1"></label>';});
     h+='<label class="chk"><input type="checkbox" data-i="'+i+'" data-k="estimate"'+(o.estimate?' checked':'')+'> 견적서 요청하는 담당자</label>'+
+      '<label class="wide">착공 내역서 양식 (용역 건, 담당자마다 다름: 양식 설명·예시 파일 위치)<input data-i="'+i+'" data-k="naeForm" value="'+esc(o.naeForm||'')+'" placeholder="예: 계약 내역서 받아 낙찰률 90%로, 예시 파일 위치 …"></label>'+
       '<label class="wide">메모<input data-i="'+i+'" data-k="memo" value="'+esc(o.memo||'')+'"></label>'+
       '</div><button class="sm" style="margin-top:6px" onclick="delOfficer('+i+')">삭제</button></div>';
   });
