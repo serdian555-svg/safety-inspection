@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>계약서류 관리</title>
+<style>
+/* 디자인: 따뜻한 크림 바탕 + 녹색 계열(제목·버튼·띠) + 둥근 알약 버튼 + 은은한 그림자 (2026-12-06, 사용자가 준 디자인 문서 참고) */
+:root{
+  --bg:#f2f0eb;          /* 따뜻한 크림 바탕 */
+  --bg2:#edebe9;         /* 조금 더 진한 크림 (구역 구분) */
+  --card:#fff;
+  --line:#d6dbde;        /* 입력칸 테두리 */
+  --hair:#e7e7e7;        /* 표 구분선 */
+  --ink:rgba(0,0,0,.87); /* 본문 글자 */
+  --sub:rgba(0,0,0,.58); /* 보조 글자 */
+  --head:#006241;        /* 제목 녹색 */
+  --pri:#00754a;         /* 버튼 녹색 */
+  --deep:#1e3932;        /* 짙은 녹색 띠 */
+  --pri2:#e6f2ed;        /* 옅은 민트 바탕 */
+  --mint:#d4e9e2;
+  --ok:#00754a;--okbg:#e6f2ed;
+  --warn:#8a5a00;--warnbg:#fbf3e2;
+  --bad:#c82014;--badbg:#fbeceb;
+  --shadow:0 0 .5px rgba(0,0,0,.14),0 1px 1px rgba(0,0,0,.24);
+  --shadow2:0 0 6px rgba(0,0,0,.24),0 8px 12px rgba(0,0,0,.14);
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif;background:var(--bg);color:var(--ink);font-size:15px;letter-spacing:-.01em;line-height:1.5;word-break:keep-all;overflow-wrap:break-word}
+
+/* 맨 위 띠 */
+header{background:var(--deep);color:#fff;padding:12px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;position:sticky;top:0;z-index:10;box-shadow:0 1px 3px rgba(0,0,0,.1),0 2px 2px rgba(0,0,0,.06),0 0 2px rgba(0,0,0,.07)}
+header h1{font-size:18px;font-weight:600;margin:0;flex:1}
+header .st{font-size:13px;color:rgba(255,255,255,.7)}
+header button{background:transparent;color:#fff;border-color:#fff}
+header button:hover{background:rgba(255,255,255,.1)}
+
+/* 버튼: 모두 둥근 알약 모양, 누르면 살짝 작아짐 */
+button{font:inherit;font-size:14px;font-weight:600;letter-spacing:-.01em;border:1px solid var(--pri);color:var(--pri);background:#fff;border-radius:50px;padding:6px 16px;cursor:pointer;transition:all .2s ease;white-space:nowrap}
+input[type=file]{padding:6px;font-size:14px}
+input[type=file]::file-selector-button{font:inherit;font-weight:600;border:1px solid var(--pri);color:var(--pri);background:#fff;border-radius:50px;padding:4px 14px;margin-right:10px;cursor:pointer}
+button.danger{border-color:var(--bad);color:var(--bad)}
+button.danger:hover{background:var(--badbg)}
+button:hover{background:var(--pri2)}
+button:active{transform:scale(.95)}
+button.pri{background:var(--pri);color:#fff;border-color:var(--pri)}
+button.pri:hover{background:#00653f}
+button.sm{padding:3px 12px;font-size:13px}
+button:disabled{opacity:.45;cursor:default;transform:none}
+
+/* 탭 */
+nav{display:flex;gap:8px;padding:14px 20px 12px;background:var(--bg)}
+nav button{border-color:rgba(0,0,0,.87);color:rgba(0,0,0,.87);background:transparent;font-weight:600}
+nav button:hover{background:rgba(0,0,0,.06)}
+nav button.on{background:var(--deep);border-color:var(--deep);color:#fff}
+
+main{padding:0 20px 48px;max-width:1200px}
+.card{background:var(--card);border:none;border-radius:12px;box-shadow:var(--shadow);padding:20px 24px;margin-bottom:16px}
+.card h2{font-size:20px;font-weight:600;color:var(--head);margin:0 0 14px;padding-bottom:0;border-bottom:none}
+.card h3{font-size:16px;font-weight:600;color:var(--head);margin:22px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px 16px}
+
+/* 입력칸 */
+label{display:flex;flex-direction:column;font-size:13px;font-weight:600;color:var(--sub);gap:4px}
+label.wide{grid-column:1/-1}
+input,select,textarea{font:inherit;font-size:15px;font-weight:400;color:var(--ink);padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:#fff;width:100%;transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--pri);box-shadow:0 0 0 3px rgba(0,117,74,.15)}
+input[readonly]{background:var(--bg)}
+input[type=checkbox],input[type=radio]{accent-color:var(--pri)}
+label.chk{flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-size:14px;font-weight:400}
+label.chk input{width:auto}
+
+/* 계산 상자·표시 */
+.calc{background:var(--pri2);border-radius:12px;padding:12px 16px;margin-top:14px;font-size:14px;line-height:1.75}
+.calc b{font-size:15px;color:var(--head)}
+.tag{display:inline-block;padding:1px 10px;border-radius:50px;font-size:12px;font-weight:600;margin-right:4px}
+.t-ok{background:var(--okbg);color:var(--ok)}.t-warn{background:var(--warnbg);color:var(--warn)}.t-bad{background:var(--badbg);color:var(--bad)}.t-pri{background:var(--pri2);color:var(--pri)}
+.msg{font-size:13px;margin-top:4px;color:var(--sub)}
+.msg.warn{color:var(--warn)}.msg.bad{color:var(--bad)}
+
+/* 단계 카드 */
+.stages{display:grid;grid-template-columns:1fr;gap:12px}
+.stage{border:1px solid var(--hair);border-radius:12px;padding:14px 16px;background:#fff}
+.stage.closed{background:var(--bg);border-color:transparent;padding:10px 16px}
+.stage.closed h4{margin:0}
+.stage .sh{cursor:pointer;user-select:none}
+.stage h4{margin:0 0 10px;font-size:16px;font-weight:600;color:var(--head);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.stage ol{margin:6px 0;padding-left:22px;font-size:14px;line-height:1.7}
+.stage ol li.opt{color:var(--sub)}
+.stage ol li.sep{list-style:none;margin-left:-22px;color:var(--sub);font-size:12px}
+.stage .meta{font-size:13px;color:var(--sub);line-height:1.6}
+.stage .fn{font-size:12px;color:var(--sub);word-break:break-all;background:var(--bg);padding:6px 8px;border-radius:4px;margin-top:8px}
+
+/* K2B 올리기 */
+.k2b-up{border:1.5px dashed var(--pri);background:var(--pri2);border-radius:12px;padding:12px 16px;margin-bottom:12px;transition:all .2s}
+.k2b-up.over{border-style:solid;border-width:2px;background:var(--mint)}
+input.k2b,textarea.k2b,select.k2b{background:#fff8d6;border-color:#e0c25a}
+#k2b-info table{margin-top:6px;font-size:13px}
+#k2b-info th{width:130px}
+
+/* 서식 체크 목록 */
+.ftype{display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap;margin-top:8px;padding:10px 14px;background:var(--pri2);border-radius:12px}
+.ftype select{width:auto;min-width:220px}
+.dgrp{margin-top:12px}
+.dgrp .gh{font-size:12px;font-weight:600;color:var(--sub);margin-bottom:4px;border-bottom:1px solid var(--hair);padding-bottom:3px}
+.dgrp.rec .gh{color:var(--head)}
+.ditems{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:2px 12px}
+.ditem{display:flex;flex-direction:row;align-items:flex-start;gap:6px;font-size:14px;font-weight:400;line-height:1.5;padding:3px 0;cursor:pointer;color:var(--ink)}
+.ditem input{width:auto;margin-top:4px}
+.ditem .ord{display:inline-block;min-width:20px;font-size:12px;font-weight:600;color:var(--pri)}
+.ditem.off{color:var(--sub)}
+.ditem .mk{font-size:11px;padding:0 7px;border-radius:50px;margin-left:4px;white-space:nowrap}
+.mk.add{background:var(--okbg);color:var(--ok)}.mk.del{background:var(--badbg);color:var(--bad)}
+.dinfo{font-size:13px;background:var(--warnbg);color:var(--warn);padding:8px 10px;border-radius:8px;margin-top:8px}
+.dadd{display:flex;gap:6px;margin-top:10px;align-items:center;flex-wrap:wrap}
+.dadd input{width:220px;font-size:13px;padding:4px 8px}
+
+/* 표 (계약 대장) */
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--hair);padding:8px 8px;text-align:left;vertical-align:top}
+th{background:transparent;font-size:13px;font-weight:600;color:var(--sub);border-bottom:2px solid var(--deep)}
+tr.click:hover{background:var(--pri2);cursor:pointer}
+td.num{text-align:right;white-space:nowrap}
+#db-body td:first-child,#db-body td:nth-child(3){white-space:nowrap}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.toolbar input,.toolbar select{width:auto}
+.hide{display:none!important}
+
+/* 아래 고정 저장 줄 */
+.sticky-save{position:sticky;bottom:0;background:var(--card);padding:12px 0 4px;border-top:1px solid var(--hair);margin-top:16px;display:flex;gap:8px;flex-wrap:wrap}
+
+/* 담당자 */
+.offi{border:1px solid var(--hair);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:#fff}
+.offi .grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+.note{font-size:13px;color:var(--sub);line-height:1.6}
+details summary{cursor:pointer;color:var(--pri);font-weight:600}
+
+@media (max-width:600px){main{padding:0 10px 40px}nav{padding:12px 10px 10px}.card{padding:14px}}
+
+/* 로그인 안내 창 */
+#login-pop{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;z-index:100}
+#login-pop.on{display:flex}
+#login-pop .box{background:#fff;border-radius:12px;padding:24px;max-width:380px;width:calc(100% - 40px);box-shadow:var(--shadow2)}
+#login-pop h3{margin:0 0 8px;font-size:18px;font-weight:600;color:var(--head)}
+#login-pop p{margin:0 0 16px;font-size:14px;line-height:1.6;color:var(--sub)}
+#login-pop .btns{display:flex;gap:8px;justify-content:flex-end}
+</style>
+</head>
+<body>
+<header>
+  <h1>계약서류 관리 <span class="st" id="save-st"></span></h1>
+  <span class="st" id="login-status">구글 드라이브 미연결</span>
+  <button id="login-btn" class="sm" onclick="handleLogin()">구글 로그인</button>
+</header>
+<div id="login-pop" role="dialog" aria-modal="true" aria-labelledby="login-pop-t">
+  <div class="box">
+    <h3 id="login-pop-t">구글 로그인이 필요해요</h3>
+    <p id="login-pop-m">로그인해야 계약 대장을 불러오고 입력한 내용을 저장할 수 있어요.<br>입력한 내용은 로그인해도 그대로 남습니다.</p>
+    <div class="btns"><button onclick="closeLoginPop()">나중에</button><button class="pri" onclick="closeLoginPop();handleLogin()">구글 로그인</button></div>
+  </div>
+</div>
+<nav>
+  <button id="tab-edit" class="on" onclick="showTab('edit')">계약 입력</button>
+  <button id="tab-db" onclick="showTab('db')">계약 대장</button>
+  <button id="tab-off" onclick="showTab('off')">담당자</button>
+</nav>
+<main>
+
+<!-- ===== 계약 입력 ===== -->
+<section id="pg-edit">
+<div class="card">
+  <h2 id="edit-title">새 계약</h2>
+
+  <h3>1. 기관·담당자</h3>
+  <div class="grid">
+    <label>기관 구분
+      <select id="f-cat" onchange="onCatChange()"></select></label>
+    <label>발주 부서 (공문 수신)
+      <input id="f-agency" list="dl-agency" oninput="onOfficerFields()"></label>
+    <label>계약 부서
+      <input id="f-dept" list="dl-dept"></label>
+    <label>담당자
+      <input id="f-officer" list="dl-officer" oninput="onOfficerFields()"></label>
+  </div>
+  <div class="msg" id="officer-msg"></div>
+
+  <h3>2. K2B 계약서 내용</h3>
+  <div class="k2b-up" id="k2b-drop" ondragenter="k2bDrag(event,true)" ondragover="k2bDrag(event,true)" ondragleave="k2bDrag(event,false)" ondrop="k2bDrop(event)">
+    <label class="chk" style="gap:8px"><b>K2B 계약서 PDF 올리기</b> <span class="muted">(파일 선택 또는 이 상자에 끌어다 놓기)</span>
+      <input type="file" id="f-k2bfile" accept="application/pdf,.pdf" onchange="onK2bFile(this)" style="width:auto"></label>
+    <div class="msg" id="k2b-msg">PDF를 올리면 공사명·K2B 번호·계약일·계약기간·대가·횟수·소재지를 읽어 채웁니다. 채운 칸은 노란색으로 표시됩니다.</div>
+  </div>
+  <div class="grid">
+    <label class="wide">공사명
+      <input id="f-work" oninput="onWork()"></label>
+    <label class="wide">계약명 (공사명 + 건설재해예방 기술지도)
+      <input id="f-title"></label>
+    <label>계약번호 (회사)
+      <input id="f-no"></label>
+    <label>K2B 번호
+      <input id="f-k2b" placeholder="2026-주식회A-000000"></label>
+    <label>사업개시번호
+      <input id="f-biz"></label>
+    <label>계약일
+      <input type="date" id="f-cdate" oninput="recalc()"></label>
+    <label>계약기간 시작 (착수일)
+      <input type="date" id="f-sdate" oninput="recalc()"></label>
+    <label>계약기간 종료 (완료예정일)
+      <input type="date" id="f-edate" oninput="recalc()"></label>
+    <label>대가 (부가세 포함)
+      <input id="f-amount" inputmode="numeric" oninput="fmtInput(this);recalc()"></label>
+    <label>기술지도 횟수
+      <input id="f-visits" inputmode="numeric" oninput="recalc()"></label>
+    <label>회당 단가 (부가세 포함, 담당자와 협의)
+      <input id="f-unit" inputmode="numeric" oninput="fmtInput(this);recalc()"></label>
+    <label class="wide">현장 소재지 (K2B는 시공업체가 잘못 올리는 경우가 있음)
+      <input id="f-site" oninput="recalc()"></label>
+    <label class="chk"><input type="checkbox" id="f-siteok" onchange="recalc()"> 현장 소재지 확인함</label>
+  </div>
+  <details id="k2b-info" class="hide" style="margin-top:10px"><summary style="cursor:pointer;font-size:14px">K2B 추가 정보 (발주자·시공사·공사 — 결과보고서 갑지용)</summary><div id="k2b-info-body"></div></details>
+  <div class="calc" id="calc"></div>
+
+  <h3>3. 단계별 제출 방법·공문 번호</h3>
+  <div class="note">담당자를 고르면 지난번 방식이 채워집니다. 제출 방법에 "문서24"가 들어가면 공문을 붙이지 않고 공문 번호도 쓰지 않습니다.</div>
+  <div class="grid" id="method-grid" style="margin-top:8px"></div>
+  <div class="grid" style="margin-top:10px">
+    <label class="chk"><input type="checkbox" id="f-estimate" onchange="renderStages()"> 견적서 넣기 (담당자가 요청할 때)</label>
+    <label class="chk" id="wrap-design"><input type="checkbox" id="f-design" onchange="renderStages()"> 발주처 설계 내역(갑지·내역·일위대가·인건비) 받음</label>
+  </div>
+
+  <h3>4. 변경·완료·청구</h3>
+  <div class="grid">
+    <label class="chk"><input type="checkbox" id="f-changed" onchange="toggleChange();recalc()"> 변경계약 있음</label>
+  </div>
+  <div class="grid" id="change-box" style="margin-top:8px">
+    <label>변경 후 횟수<input id="f-cvisits" inputmode="numeric" oninput="recalc()"></label>
+    <label>변경 후 대가<input id="f-camount" inputmode="numeric" oninput="fmtInput(this);recalc()"></label>
+    <label>변경 후 종료일<input type="date" id="f-cedate" oninput="recalc()"></label>
+  </div>
+  <div class="grid" style="margin-top:8px">
+    <label>실제 완료일<input type="date" id="f-realend" oninput="recalc()"></label>
+    <label>완료 회차 (실제 다녀온 횟수)<input id="f-donevisits" inputmode="numeric" oninput="recalc()"></label>
+    <label>청구 월<input type="month" id="f-claimmonth" oninput="recalc()"></label>
+    <label class="wide">보고서 폴더 (결과보고서 안의 현장 폴더 이름)
+      <input id="f-folder" placeholder="예: 114. 신산리 배수조" oninput="renderStages()"></label>
+    <label class="wide">메모<textarea id="f-memo" rows="2"></textarea></label>
+  </div>
+</div>
+
+<div class="card">
+  <h2>단계별 서류</h2>
+  <div class="note">기관·담당자에 맞는 서식이 미리 체크됩니다. 더 필요한 서식은 체크하고, 필요 없는 서식은 체크를 빼세요. 체크한 서식이 번호 순서대로 하나의 PDF가 됩니다. K2B 계약서는 따로 출력합니다. 직인 자리는 "(인)"만 두고, 출력한 뒤 찍습니다.</div>
+  <div class="stages" id="stages" style="margin-top:10px"></div>
+  <div class="sticky-save">
+    <button class="pri" onclick="saveContract()">저장</button>
+    <button onclick="newContract()">새 계약</button>
+    <button id="btn-del" class="danger hide" onclick="deleteContract()">이 계약 삭제</button>
+    <span class="msg" id="save-msg"></span>
+  </div>
+</div>
+</section>
+
+<!-- ===== 계약 대장 ===== -->
+<section id="pg-db" class="hide">
+<div class="card">
+  <h2>계약 대장</h2>
+  <div class="toolbar">
+    <input id="q" placeholder="공사명·부서·번호 검색" oninput="renderDB()">
+    <select id="q-cat" onchange="renderDB()"><option value="">전체 기관</option></select>
+    <select id="q-st" onchange="renderDB()">
+      <option value="">전체 상태</option><option value="req">작성 요청 있음</option><option value="open">진행 중(청구 전)</option>
+    </select>
+    <span class="note" id="db-count"></span>
+  </div>
+  <div style="overflow-x:auto">
+  <table>
+    <thead><tr><th>번호</th><th>계약명</th><th>기관</th><th>발주 부서</th><th class="num">대가</th><th>계약기간</th><th>횟수</th><th>진행</th></tr></thead>
+    <tbody id="db-body"></tbody>
+  </table>
+  </div>
+</div>
+</section>
+
+<!-- ===== 담당자 ===== -->
+<section id="pg-off" class="hide">
+<div class="card">
+  <h2>담당자별 제출 방법</h2>
+  <div class="note">계약을 저장하면 그 담당자의 제출 방법·견적서 여부가 여기에 기억됩니다. 직접 고쳐도 됩니다.</div>
+  <div class="toolbar" style="margin-top:8px">
+    <select id="o-cat" onchange="renderOfficers()"><option value="">전체 기관</option></select>
+    <button class="sm" onclick="addOfficer()">담당자 추가</button>
+  </div>
+  <div id="off-list"></div>
+  <div class="sticky-save"><button class="pri" onclick="saveOfficers()">담당자 저장</button><span class="msg" id="off-msg"></span></div>
+</div>
+</section>
+
+</main>
+
+<datalist id="dl-agency"></datalist>
+<datalist id="dl-dept"></datalist>
+<datalist id="dl-officer"></datalist>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+// ===== 설정 =====
+var CLIENT_ID='26840564413-5dip1dusjvb6uekgl32itnu81h76dpn9.apps.googleusercontent.com';
+var SCOPES='https://www.googleapis.com/auth/drive';
+var DATA_NAME='계약서류앱_데이터.json';
+var STAGES=['계약','착수','완료','청구'];
+var CATS=['도청','교육청','서귀포시','제주시','항공청','산림청','농어촌공사','국방부','민간'];
+var CAT_FULL={'도청':'제주특별자치도','교육청':'교육청(도교육청·교육지원청·학교)','서귀포시':'서귀포시청','제주시':'제주시청','항공청':'제주지방항공청','산림청':'서부지방산림청','농어촌공사':'한국농어촌공사','국방부':'국방부','민간':'민간(보조사업 등)'};
+
+// ===== 상태 =====
+var accessToken=null,tokenClient=null,fileId=null,fileModified=null;
+var DATA=null;          // {docSeq, company, officers, contracts}
+var cur=null;           // 편집 중인 계약
+var dirty=false;
+
+// ===== 공통 =====
+function $(id){return document.getElementById(id);}
+function num(v){if(v===null||v===undefined)return 0;var n=Number(String(v).replace(/[^0-9.\-]/g,''));return isNaN(n)?0:n;}
+function won(n){return Math.round(n).toLocaleString('ko-KR');}
+function fmtInput(el){var p=el.selectionStart,l=el.value.length;var n=String(el.value).replace(/[^0-9]/g,'');el.value=n?Number(n).toLocaleString('ko-KR'):'';var d=el.value.length-l;try{el.setSelectionRange(p+d,p+d);}catch(e){}}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function hangul(n){
+  n=Math.round(n);if(!n)return '영';
+  var d=['','일','이','삼','사','오','육','칠','팔','구'],u=['','십','백','천'],b=['','만','억','조'],out='',g=0;
+  while(n>0){var part=n%10000;n=Math.floor(n/10000);if(part){var s='';for(var i=0;i<4;i++){var x=Math.floor(part/Math.pow(10,i))%10;if(x)s=d[x]+u[i]+s;}out=s+b[g]+out;}g++;}
+  return out;
+}
+function moneyText(n){return '금'+won(n)+'원(금'+hangul(n)+'원)';}
+function parseD(s){if(!s)return null;var p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2]);}
+function ymd(d){return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');}
+function kdate(s){var d=parseD(s);return d?d.getFullYear()+'년 '+(d.getMonth()+1)+'월 '+d.getDate()+'일':'';}
+function nextWeekday(s){var d=parseD(s);if(!d)return null;var w=d.getDay();if(w===6)d.setDate(d.getDate()+2);else if(w===0)d.setDate(d.getDate()+1);return d;}
+function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function is24(m){return /문서24/.test(m||'');}
+
+// ===== 규칙 =====
+// 용역이 아닌 건: 제주시청 전부, 서귀포시 300만원 미만. 나머지는 모두 용역.
+function isYongyeok(c){
+  if(c.cat==='제주시')return false;
+  if(c.cat==='서귀포시')return num(c.amount)>=3000000;
+  return true;
+}
+// 서귀포시는 대가를 봐야 용역 여부를 안다
+function needAmount(c){return c.cat==='서귀포시'&&!num(c.amount);}
+// 계약서식 유형: 기관 구분으로 자동, 콤보박스로 바꿀 수 있음(c.formType)
+var FORM_TYPES=['도청형','서귀포시형','기본형','교육청','산림청','농어촌공사','국방부','없음'];
+var FORM_LABEL={'도청형':'도청형 (도청·민간 보조사업)','서귀포시형':'서귀포시형','기본형':'기본형 (항공청 등)','교육청':'교육청','산림청':'서부지방산림청','농어촌공사':'한국농어촌공사','국방부':'국방부','없음':'없음 (K2B만 / 공통만)'};
+function autoFormType(c){
+  return {'도청':'도청형','민간':'도청형','서귀포시':'서귀포시형','항공청':'기본형','교육청':'교육청','산림청':'산림청','농어촌공사':'농어촌공사','국방부':'국방부','제주시':'없음'}[c.cat]||'없음';
+}
+function formType(c){return c.formType||autoFormType(c);}
+function contractType(c){
+  if(needAmount(c))return '대가 입력 필요';
+  if(!isYongyeok(c))return c.cat==='제주시'?'K2B만':'용역 아님';
+  return formType(c);
+}
+function findOfficer(cat,agency,name){
+  if(!DATA)return null;
+  var ag=(agency||'').trim(),nm=(name||'').trim();
+  var list=DATA.officers.filter(function(o){return o.cat===cat;});
+  var hit=null;
+  if(nm)hit=list.find(function(o){return o.name===nm&&(!ag||ag.indexOf(o.dept)>=0||o.dept.indexOf(ag)>=0);})||list.find(function(o){return o.name===nm;});
+  if(!hit&&ag)hit=list.find(function(o){return /미상/.test(o.name)&&(ag.indexOf(o.dept)>=0);});
+  return hit||null;
+}
+function defaultMethod(cat,stage){
+  if(cat==='서귀포시'&&stage==='착수')return '문서24';
+  return '직접 제출';
+}
+// 단계별 서류 목록: [{t:이름, opt:선택여부, note:설명}]
+function docsFor(c,stage){
+  var L=[],off=findOfficer(c.cat,c.agency,c.officer),m=(c.methods||{})[stage]||'';
+  var gm=!is24(m);
+  var ex=(off&&off.extras&&off.extras[stage])||[];
+  var yong=isYongyeok(c);
+  function add(t,note,opt){L.push({t:t,note:note||'',opt:!!opt});}
+  if(stage==='계약'){
+    var ty=contractType(c);
+    if(ty==='대가 입력 필요'){L.push({t:'서귀포시는 300만원 이상만 계약서류를 냅니다. 위의 "대가"를 넣으면 필요한 서식이 자동으로 체크됩니다.',info:true});return L;}
+    if(ty==='K2B만'){L.push({t:'제주시청은 K2B 계약서만 냅니다 (각서·서약서 없음). 필요한 서식이 있으면 직접 체크하세요.',info:true});return L;}
+    if(ty==='용역 아님'){L.push({t:'300만원 미만은 용역이 아니라 계약서류가 없습니다. 필요한 서식이 있으면 직접 체크하세요.',info:true});return L;}
+    if(ty==='없음'){L.push({t:'서식 유형이 "없음"이라 자동 체크하지 않았습니다. 필요한 서식을 직접 체크하세요.',info:true});return L;}
+    var noGm=(off&&off.dept==='성산읍');
+    if(gm&&!noGm)add('공문(계약서류)');
+    if(ty==='도청형'){
+      ['계약보증금지급각서(도청)','수의계약각서(도청)','수의계약각서(도청)2','청렴계약이행서약서(도청)','지방계약법서약서(도청)','안전보건서약서(도청)','안전보건관리계획서(도청)','사업자등록증','건설재해예방전문지도기관 지정서'].forEach(function(x){add(x);});
+      if(c.estimate)add('견적서(기술지도)','담당자 요청');
+    }else if(ty==='서귀포시형'){
+      ['사업자등록증','건설재해예방전문지도기관 지정서','계약보증금지급각서(서귀포시)','수의계약각서(서귀포시)','수의계약각서(서귀포시)2','청렴계약이행서약서(서귀포시)','통장사본','안전보건서약서(서귀포시)','수의계약체결제한여부확인서(서귀포시)'].forEach(function(x){add(x);});
+      if(c.estimate)add('견적서(기술지도)','담당자 요청');
+    }else if(ty==='기본형'){
+      ['사업자등록증','건설재해예방전문지도기관 지정서','계약보증금지급각서','수의계약각서','청렴계약이행서약서(제주지방항공청)','통장사본','안전보건관리준수서약서','수의계약체결제한여부확인서'].forEach(function(x){add(x);});
+      if(c.estimate)add('견적서(기술지도)','담당자 요청');
+    }else{
+      var H={'교육청':['수의계약 통합 서약(동의)서 (처음 3장 간인)','안전보건관리 준수 서약서','계약보증금 지급각서','행정정보 공동이용 사전동의서'],
+             '산림청':['용역계약서','제출서류 (나라장터)'],
+             '농어촌공사':['수의계약체결 제한여부 확인서 (계약 전 이메일)','퇴직자 영입현황 확인서 (계약 전 이메일)','청렴계약 이행확인서 (계약 전 이메일)','서약서'],
+             '국방부':['계약이행확약서 및 각서']}[ty]||[];
+      H.forEach(function(x){add(x,'hwp 서식 → 앱 서식으로 옮길 예정');});
+      if(c.estimate)add('견적서(기술지도)','담당자 요청');
+    }
+    ex.forEach(function(x){if(!L.some(function(d){return d.t===x;}))add(x,'담당자 추가 서류');});
+    return L;
+  }
+  if(stage==='착수'){
+    if(gm)add('공문(착수계)');
+    ['착수계','기술지도책임자선임계','과업참여자명단','재직증명서','지도요원 기술자격증'].forEach(function(x){add(x);});
+    add(c.cat==='농어촌공사'?'보안각서(개인)':'보안각서');
+    add('보안각서1');
+    add('공정예정표');
+    if(!yong){add('내역서1');add('내역서2');}
+    else if(c.cat==='도청'||c.cat==='교육청'){
+      add('착수내역서 (갑지·내역·일위대가·인건비)',c.design?'발주처 설계 내역을 90%로 맞춤':'⚠ 발주처 설계 내역을 아직 안 받음');
+    }else add('착수내역서 (갑지·내역·일위대가·인건비)','우리가 직접 작성');
+    if(c.cat==='국방부'){add('표지');add('총괄표');add('산출내역서');}
+    ex.forEach(function(x){add(x,'담당자 추가 서류');});
+    return L;
+  }
+  if(stage==='완료'){
+    if(gm)add('공문(완료서류)');
+    add('완료계');add('완료검사원');
+    if(!yong){add('내역서1');add('내역서2');}
+    else add('완료내역서 (갑지·내역·일위대가·인건비)');
+    ex.forEach(function(x){add(x,'담당자 추가 서류');});
+    add('결과보고서 갑지');
+    var n=num(c.doneVisits)||num(c.changed?c.cvisits:c.visits);
+    L.push({t:'결과보고서 (1회차 ~ 마지막 회차)',note:'1~'+(n||'?')+'회차 · '+(c.folder?'보고서 폴더: '+c.folder:'⚠ 보고서 폴더 미입력'),opt:false,reports:n});
+    return L;
+  }
+  if(stage==='청구'){
+    if(gm)add('공문(청구서류)');
+    add('청구서');add('통장사본');add('사업자등록증');
+    ex.forEach(function(x){add(x,'담당자 추가 서류');});
+    return L;
+  }
+  return L;
+}
+// 단계별 전체 서식 목록 (그룹별). 기관에 맞는 것은 docsFor가 기본 체크한다.
+var CATALOG={
+  '계약':[
+    {g:'공통',items:['공문(계약서류)','사업자등록증','건설재해예방전문지도기관 지정서','통장사본','견적서(기술지도)','지방계약법서약서','용역계약 붙임서류 생략서']},
+    {g:'도청형 (도청·민간 보조사업)',t:'도청형',items:['계약보증금지급각서(도청)','수의계약각서(도청)','수의계약각서(도청)2','청렴계약이행서약서(도청)','지방계약법서약서(도청)','안전보건서약서(도청)','안전보건관리계획서(도청)']},
+    {g:'서귀포시형',t:'서귀포시형',items:['계약보증금지급각서(서귀포시)','수의계약각서(서귀포시)','수의계약각서(서귀포시)2','청렴계약이행서약서(서귀포시)','안전보건서약서(서귀포시)','수의계약체결제한여부확인서(서귀포시)']},
+    {g:'기본형 (항공청 등)',t:'기본형',items:['계약보증금지급각서','수의계약각서','청렴계약이행서약서','청렴계약이행서약서(제주지방항공청)','안전보건관리준수서약서','수의계약체결제한여부확인서']},
+    {g:'교육청',t:'교육청',items:['수의계약 통합 서약(동의)서 (처음 3장 간인)','안전보건관리 준수 서약서','계약보증금 지급각서','행정정보 공동이용 사전동의서']},
+    {g:'서부지방산림청',t:'산림청',items:['용역계약서','제출서류 (나라장터)']},
+    {g:'한국농어촌공사',t:'농어촌공사',items:['수의계약체결 제한여부 확인서 (계약 전 이메일)','퇴직자 영입현황 확인서 (계약 전 이메일)','청렴계약 이행확인서 (계약 전 이메일)','서약서']},
+    {g:'국방부',t:'국방부',items:['계약이행확약서 및 각서']}
+  ],
+  '착수':[
+    {g:'착수서류',items:['공문(착수계)','착수계','기술지도책임자선임계','과업참여자명단','재직증명서','지도요원 기술자격증','보안각서','보안각서(개인)','참여자보안각서','보안각서1','공정예정표']},
+    {g:'내역서',items:['내역서1','내역서2','착수내역서 (갑지·내역·일위대가·인건비)']},
+    {g:'국방부',items:['표지','총괄표','산출내역서']}
+  ],
+  '완료':[
+    {g:'완료서류',items:['공문(완료서류)','완료계','완료검사원','완료증명서','정산서']},
+    {g:'내역서',items:['내역서1','내역서2','완료내역서 (갑지·내역·일위대가·인건비)']},
+    {g:'결과보고서',items:['결과보고서 갑지','결과보고서 (1회차 ~ 마지막 회차)']}
+  ],
+  '청구':[
+    {g:'청구서류',items:['공문(청구서류)','청구서','통장사본','사업자등록증']},
+    {g:'완납·세금',items:['완납증명서','국세 완납증명서','지방세 완납증명서','4대보험 완납증명서','세금계산서']}
+  ]
+};
+// 체크 상태: 기본(기관 규칙) 위에 사용자가 바꾼 것(c.docChecks)을 덮는다.
+function stageDocs(c,stage){
+  var rec=docsFor(c,stage),info=rec.filter(function(d){return d.info;});
+  rec=rec.filter(function(d){return !d.info;});
+  var recMap={};rec.forEach(function(d){recMap[d.t]=d;});
+  var ov=(c.docChecks||{})[stage]||{},custom=(c.docExtra||{})[stage]||[];
+  var groups=CATALOG[stage].map(function(g){return {g:g.g,t:g.t,items:g.items.slice()};});
+  var known={};groups.forEach(function(g){g.items.forEach(function(x){known[x]=1;});});
+  var exG={g:'담당자 추가 서류',items:[]};rec.forEach(function(d){if(!known[d.t]){exG.items.push(d.t);known[d.t]=1;}});
+  if(exG.items.length)groups.push(exG);
+  var cuG={g:'직접 추가한 서류',items:[]};custom.forEach(function(x){if(!known[x]){cuG.items.push(x);known[x]=1;}});
+  Object.keys(ov).forEach(function(x){if(!known[x]&&ov[x]){cuG.items.push(x);known[x]=1;}});
+  if(cuG.items.length)groups.push(cuG);
+  function on(x){return ov.hasOwnProperty(x)?!!ov[x]:!!recMap[x];}
+  // PDF 순서: 기관 규칙 순서대로, 직접 체크한 것은 목록 순서대로 뒤에 붙인다.
+  var order=[];
+  rec.forEach(function(d){if(on(d.t))order.push(d.t);});
+  groups.forEach(function(g){g.items.forEach(function(x){if(on(x)&&order.indexOf(x)<0)order.push(x);});});
+  return {groups:groups,rec:recMap,ov:ov,on:on,order:order,info:info};
+}
+function checkedDocs(c,stage){return stageDocs(c,stage).order;}
+function toggleDoc(el){
+  readForm();var s=el.dataset.s,n=el.dataset.n,sd=stageDocs(cur,s);
+  cur.docChecks=cur.docChecks||{};var m=cur.docChecks[s]=cur.docChecks[s]||{};
+  if(el.checked===!!sd.rec[n])delete m[n];else m[n]=el.checked;
+  dirty=true;renderStages();
+}
+function resetDocs(s){readForm();if(cur.docChecks)delete cur.docChecks[s];if(cur.docExtra)delete cur.docExtra[s];dirty=true;renderStages();}
+function addDoc(s){
+  var el=$('dadd-'+s),n=el.value.trim();if(!n)return;
+  readForm();cur.docExtra=cur.docExtra||{};var a=cur.docExtra[s]=cur.docExtra[s]||[];
+  if(a.indexOf(n)<0)a.push(n);
+  cur.docChecks=cur.docChecks||{};(cur.docChecks[s]=cur.docChecks[s]||{})[n]=true;
+  dirty=true;renderStages();
+}
+function copiesFor(c,stage){var off=findOfficer(c.cat,c.agency,c.officer);return (off&&off.copies&&off.copies[stage])||1;}
+
+// ===== 폼 ↔ 데이터 =====
+var FIELDS={cat:'f-cat',agency:'f-agency',dept:'f-dept',officer:'f-officer',work:'f-work',title:'f-title',no:'f-no',k2b:'f-k2b',bizNo:'f-biz',
+  contractDate:'f-cdate',startDate:'f-sdate',endDate:'f-edate',amount:'f-amount',visits:'f-visits',unit:'f-unit',site:'f-site',
+  cvisits:'f-cvisits',camount:'f-camount',cendDate:'f-cedate',realEnd:'f-realend',doneVisits:'f-donevisits',claimMonth:'f-claimmonth',folder:'f-folder',memo:'f-memo'};
+var CHECKS={siteOk:'f-siteok',estimate:'f-estimate',design:'f-design',changed:'f-changed'};
+var MONEY=['amount','unit','camount'];
+function readForm(){
+  var c=cur||{};
+  Object.keys(FIELDS).forEach(function(k){var v=$(FIELDS[k]).value;c[k]=MONEY.indexOf(k)>=0?(v?num(v):''):v.trim();});
+  Object.keys(CHECKS).forEach(function(k){c[k]=$(CHECKS[k]).checked;});
+  c.methods=c.methods||{};c.docNos=c.docNos||{};
+  STAGES.forEach(function(s){c.methods[s]=$('m-'+s).value.trim();c.docNos[s]=$('n-'+s).value.trim();});
+  cur=c;return c;
+}
+function writeForm(c){
+  openState={};showAllForms=false;
+  Object.keys(FIELDS).forEach(function(k){var v=c[k]==null?'':c[k];if(MONEY.indexOf(k)>=0&&v!=='')v=won(num(v));$(FIELDS[k]).value=v;});
+  Object.keys(CHECKS).forEach(function(k){$(CHECKS[k]).checked=!!c[k];});
+  buildMethodGrid();
+  STAGES.forEach(function(s){setMethod($('m-'+s),(c.methods||{})[s]||'');$('n-'+s).value=(c.docNos||{})[s]||'';});
+  document.querySelectorAll('.k2b').forEach(function(el){el.classList.remove('k2b');});
+  renderK2bInfo(c);
+  toggleChange();fillLists();recalc();
+}
+// 제출 방법 콤보박스: 누르면 항상 목록이 펼쳐지고, 맨 아래 "직접 입력…"으로 목록에 없는 방법도 쓸 수 있다.
+var METHODS=['문서24','이메일','원본','원본 직접','직접 제출','이메일+원본','나라장터','K2B'];
+function methodSelectHtml(attrs,val){
+  var list=METHODS.slice();if(val&&list.indexOf(val)<0)list.push(val);
+  var o='<option value="">선택 안 함</option>';
+  list.forEach(function(m){o+='<option value="'+esc(m)+'"'+(m===val?' selected':'')+'>'+esc(m)+'</option>';});
+  o+='<option value="__custom">직접 입력…</option>';
+  return '<select '+attrs+' data-prev="'+esc(val||'')+'" onchange="methodPick(this)">'+o+'</select>';
+}
+function setMethod(el,v){
+  v=v||'';
+  if(v&&![].some.call(el.options,function(o){return o.value===v;}))el.add(new Option(v,v),el.options[el.options.length-1]);
+  el.value=v;el.dataset.prev=v;
+}
+function methodPick(el){
+  if(el.value==='__custom'){
+    var v=(prompt('제출 방법을 입력해 주세요 (예: e호조+빌)','')||'').trim();
+    if(v)setMethod(el,v);else el.value=el.dataset.prev||'';
+  }
+  el.dataset.prev=el.value;
+  if(el.id&&el.id.indexOf('m-')===0){dirty=true;renderStages();}
+}
+function buildMethodGrid(){
+  var h='';
+  STAGES.forEach(function(s){
+    h+='<label>'+s+' 제출 방법'+methodSelectHtml('id="m-'+s+'"','')+'</label>'+
+       '<label>'+s+' 공문 번호<span style="display:flex;gap:4px"><input id="n-'+s+'" placeholder="공문 2026-0000" oninput="renderStages()"><button class="sm" type="button" onclick="assignNo(\''+s+'\')">받기</button></span></label>';
+  });
+  $('method-grid').innerHTML=h;
+}
+function toggleChange(){$('change-box').classList.toggle('hide',!$('f-changed').checked);}
+function onWork(){
+  var w=$('f-work').value.trim(),t=$('f-title');
+  if(!t.dataset.touched||!t.value)t.value=w?w+' 건설재해예방 기술지도':'';
+}
+function onCatChange(){fillLists();onOfficerFields();}
+function onOfficerFields(){
+  var c=readForm(),off=findOfficer(c.cat,c.agency,c.officer),msg='';
+  if(off){
+    STAGES.forEach(function(s){var el=$('m-'+s);if(!el.value&&off.methods&&off.methods[s])setMethod(el,off.methods[s]);});
+    if(off.estimate&&!$('f-estimate').dataset.touched)$('f-estimate').checked=true;
+    msg='<span class="tag t-ok">기억된 담당자</span>'+esc(off.dept)+' '+esc(off.name)+(off.memo?' · '+esc(off.memo):'');
+    var ex=[];STAGES.forEach(function(s){if(off.extras&&off.extras[s]&&off.extras[s].length)ex.push(s+': '+off.extras[s].join(', '));});
+    if(ex.length)msg+='<br>추가 서류 — '+esc(ex.join(' / '));
+  }else if(c.officer){msg='<span class="tag t-warn">처음 보는 담당자</span>저장하면 이 담당자의 제출 방법을 기억합니다.';}
+  STAGES.forEach(function(s){$('m-'+s).options[0].text='선택 안 함 (기본: '+defaultMethod(c.cat,s)+')';});
+  $('officer-msg').innerHTML=msg;
+  recalc();
+}
+function fillLists(){
+  if(!DATA)return;
+  var cat=$('f-cat').value,ag={},dp={},of={};
+  DATA.contracts.forEach(function(c){if(c.cat!==cat)return;if(c.agency)ag[c.agency]=1;if(c.dept)dp[c.dept]=1;});
+  DATA.officers.forEach(function(o){if(o.cat!==cat)return;ag[o.dept]=ag[o.dept]||1;if(!/미상/.test(o.name))of[o.name]=o.dept;});
+  $('dl-agency').innerHTML=Object.keys(ag).sort().map(function(x){return '<option value="'+esc(x)+'">';}).join('');
+  $('dl-dept').innerHTML=Object.keys(dp).sort().map(function(x){return '<option value="'+esc(x)+'">';}).join('');
+  $('dl-officer').innerHTML=Object.keys(of).sort().map(function(x){return '<option value="'+esc(x)+'">'+esc(of[x])+'</option>';}).join('');
+}
+
+// ===== K2B 계약서 PDF 읽기 =====
+// pdf.js로 1쪽 글자를 줄 단위로 모아 항목 이름을 기준으로 값을 뽑는다.
+var PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+function loadPdfJs(){
+  if(window.pdfjsLib)return Promise.resolve();
+  return new Promise(function(ok,no){
+    var s=document.createElement('script');s.src=PDFJS+'pdf.min.js';
+    s.onload=function(){pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js';ok();};
+    s.onerror=function(){no(new Error('PDF 읽기 모듈을 불러오지 못했습니다 (인터넷 연결 확인)'));};
+    document.head.appendChild(s);
+  });
+}
+async function pdfText(buf){
+  await loadPdfJs();
+  var doc=await pdfjsLib.getDocument({data:buf}).promise,page=await doc.getPage(1),tc=await page.getTextContent();
+  var it=tc.items.filter(function(i){return i.str&&i.str.trim();}).map(function(i){return {s:i.str,x:i.transform[4],y:i.transform[5],w:i.width};});
+  it.sort(function(a,b){return b.y-a.y||a.x-b.x;});
+  var rows=[];
+  it.forEach(function(i){var r=rows.length&&rows[rows.length-1];if(r&&Math.abs(r.y-i.y)<=3)r.items.push(i);else rows.push({y:i.y,items:[i]});});
+  var lines=rows.map(function(r){return r.items.sort(function(a,b){return a.x-b.x;}).map(function(i){return i.s.trim();}).join(' ');});
+  return {items:it,lines:lines,text:lines.join('\n')};
+}
+function k2bDate(y,m,d){return y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');}
+function k2bCat(name){
+  var n=(name||'').replace(/\s+/g,' ');
+  if(/교육청|교육지원청|학교/.test(n))return '교육청';
+  if(/서귀포시/.test(n))return '서귀포시';
+  if(/(^|\s)제주시/.test(n))return '제주시';
+  if(/항공청/.test(n))return '항공청';
+  if(/산림청/.test(n))return '산림청';
+  if(/농어촌공사/.test(n))return '농어촌공사';
+  if(/국방|해군|육군|공군|사령부|부대/.test(n))return '국방부';
+  if(/^제주특별자치도/.test(n))return '도청';
+  return '민간';   // 사찰·새마을회·협동조합 등 보조금 사업
+}
+function parseK2b(t){
+  var F=t.text,C=F.replace(/\s+/g,''),m,r={};
+  // 위치로 읽기: n번째 항목 이름 오른쪽 칸(다음 항목 이름 앞까지, 두 줄로 된 칸 포함)의 글자
+  function cell(lab,n,stop){
+    var labs=t.items.filter(function(i){return i.s.replace(/\s+/g,'')===lab;});
+    var L=labs[n||0];if(!L)return '';
+    var x0=L.x+L.w,x1=Infinity;
+    if(stop)t.items.forEach(function(i){if(i.s.replace(/\s+/g,'')===stop&&i.x>x0&&Math.abs(i.y-L.y)<=12&&i.x<x1)x1=i.x;});
+    return t.items.filter(function(i){return i.x>=x0-1&&i.x<x1-1&&Math.abs(i.y-L.y)<=12&&i!==L;})
+      .sort(function(a,b){return Math.abs(a.y-b.y)>3?b.y-a.y:a.x-b.x;})
+      .map(function(i){return i.s.trim();}).join(' ').replace(/\s+/g,' ').replace(/-\s+(?=\d)/g,'-').trim();
+  }
+  function sp(lab){return lab.split('').join('\\s*');}       // 항목 이름 사이 띄어쓰기 허용
+  function between(a,b,src){var x=new RegExp(sp(a)+'\\s*([\\s\\S]*?)\\s*'+sp(b)).exec(src||F);return x?x[1].replace(/\s+/g,' ').trim():'';}
+  if((m=/(\d{4}-[가-힣]{1,6}[A-Z]-\d{5,7})/.exec(C)))r.k2b=m[1];
+  r.work=between('공사명','사업개시번호');
+  if((m=/사업개시번호(\d{6,13})/.exec(C)))r.bizNo=/^0+$/.test(m[1])?'':m[1];
+  if((m=/(\d{4})년(\d{1,2})월(\d{1,2})일부터(\d{4})년(\d{1,2})월(\d{1,2})일까지/.exec(C))){r.startDate=k2bDate(m[1],m[2],m[3]);r.endDate=k2bDate(m[4],m[5],m[6]);}
+  if((m=/준수하기로한다\.?(\d{4})년(\d{1,2})월(\d{1,2})일/.exec(C)))r.contractDate=k2bDate(m[1],m[2],m[3]);
+  if((m=/기술지도대가[^0-9]{0,20}([\d,]+)원/.exec(C)))r.amount=num(m[1]);
+  if((m=/총\(?(\d+)\)?회/.exec(C)))r.visits=+m[1];
+  // 현장 소재지: 첫 번째 "소재지" (두 번째는 우리 회사)
+  r.site=cell('소재지',0);
+  if(!r.site&&(m=/소\s*재\s*지\s*([^\n]+)/.exec(F)))r.site=m[1].replace(/\s+/g,' ').trim();
+  // 발주자·시공사·공사 (갑지용 참고 정보)
+  var info={owner:{},work:{},builder:{}};
+  var ow=/성\s*명\s*또\s*는\s*사\s*업\s*자\s*명\s*(.+?)\s*대\s*표\s*자\s*(\S+)/.exec(F);
+  if(ow){info.owner.name=ow[1].trim();info.owner.ceo=ow[2].trim();}
+  if((m=/사업자등록번호\)\(?(\d{10})\)?/.exec(C)))info.owner.bizNo=m[1];
+  var oPart=F.split(/공\s*사\s*명/)[0];
+  info.owner.addr=cell('주소',0,'연락처')||between('주소','연락처',oPart);
+  if((m=/연\s*락\s*처\s*([\d\- ]{7,})/.exec(oPart)))info.owner.tel=m[1].replace(/\s+/g,'');
+  if((m=/(\(공공\)|\(민간\))[^\n]*?\[\s*v\s*\]\s*([가-힣 ]+?)(?=\s*\[|$|\n)/.exec(F)))info.owner.type=m[2].trim();
+  if((m=/공사기간(\d{8})~(\d{8})/.exec(C)))info.work.period=m[1].replace(/(\d{4})(\d\d)(\d\d)/,'$1-$2-$3')+' ~ '+m[2].replace(/(\d{4})(\d\d)(\d\d)/,'$1-$2-$3');
+  if((m=/공사금액([\d,]+)원/.exec(C)))info.work.amount=num(m[1]);
+  var bPart=(F.split(/건\s*설\s*업\s*체\s*명/)[1]||'').split(/명\s*칭/)[0];
+  if(bPart){
+    if((m=/^\s*(.+?)\s*대\s*표\s*자\s*(\S+)/.exec(bPart))){info.builder.name=m[1].trim();info.builder.ceo=m[2].trim();}
+    var bc=bPart.replace(/\s+/g,'');
+    if((m=/법인등록번호[^\d(]{0,3}(\d{13})?\((\d{10})\)/.exec(bc))){info.builder.corpNo=m[1]||'';info.builder.bizNo=m[2];}
+    if((m=/건\s*설\s*면\s*허\s*번\s*호\s*(.+?)\s*(?:\(사업자등록번호\)|\n)/.exec(bPart)))info.builder.license=m[1].trim();
+    info.builder.addr=cell('주소',1,'연락처')||between('주소','연락처',bPart);
+    if((m=/연\s*락\s*처\s*([\d\- ]{7,})/.exec(bPart)))info.builder.tel=m[1].replace(/\s+/g,'');
+  }
+  if((m=/현장책임자\s*([^\n]*?)\s*연\s*락\s*처\s*([\d\- ]*)/.exec(F))){info.work.manager=m[1].trim();info.work.managerTel=m[2].replace(/\s+/g,'');}
+  r.info=info;r.cat=k2bCat(info.owner.name);
+  return r;
+}
+function onK2bFile(el){var f=el.files&&el.files[0];el.value='';if(f)readK2bFile(f);}
+// 끌어다 놓기: 파란 점선 상자에 놓으면 올리기. 상자 밖에 놓은 파일은 브라우저가 열지 않게 막는다.
+function k2bDrag(e,on){
+  e.preventDefault();e.stopPropagation();var box=$('k2b-drop');
+  if(!on&&e.type==='dragleave'&&e.relatedTarget&&box.contains(e.relatedTarget))return; // 상자 안의 글자·버튼 위로 옮길 때는 유지
+  box.classList.toggle('over',on);
+}
+function k2bDrop(e){
+  k2bDrag(e,false);
+  var fs=e.dataTransfer&&e.dataTransfer.files;if(!fs||!fs.length)return;
+  var f=fs[0];
+  if(!/\.pdf$/i.test(f.name)&&f.type!=='application/pdf'){var m=$('k2b-msg');m.className='msg bad';m.textContent='PDF 파일만 올릴 수 있습니다: '+f.name;return;}
+  readK2bFile(f);
+}
+window.addEventListener('dragover',function(e){e.preventDefault();});
+window.addEventListener('drop',function(e){e.preventDefault();});
+async function readK2bFile(f){
+  askLoginOnce();
+  var msg=$('k2b-msg');msg.className='msg';msg.textContent='읽는 중…';
+  try{
+    var t=await pdfText(await f.arrayBuffer()),r=parseK2b(t);
+    if(!r.k2b&&!r.work)throw new Error('K2B 기술지도계약서 내용을 찾지 못했습니다. K2B에서 출력한 PDF인지 확인해 주세요.');
+    applyK2b(r,f.name);
+  }catch(e){msg.className='msg bad';msg.textContent='읽기 실패: '+e.message;}
+}
+function applyK2b(r,fname){
+  var done=[],warn=[];
+  function put(id,v,label,money){if(v===undefined||v==='')return;var el=$(id);el.value=money?won(v):v;el.classList.add('k2b');done.push(label);}
+  if(r.cat){$('f-cat').value=r.cat;$('f-cat').classList.add('k2b');onCatChange();}
+  put('f-work',r.work,'공사명');if(r.work)onWork();
+  put('f-k2b',r.k2b,'K2B 번호');put('f-biz',r.bizNo,'사업개시번호');
+  put('f-cdate',r.contractDate,'계약일');put('f-sdate',r.startDate,'계약 시작');put('f-edate',r.endDate,'계약 종료');
+  put('f-amount',r.amount,'대가',true);put('f-visits',r.visits,'횟수');put('f-site',r.site,'소재지');
+  if(r.site){$('f-siteok').checked=false;warn.push('현장 소재지는 시공업체가 잘못 올리는 경우가 있어 확인이 필요합니다.');}
+  if(r.bizNo==='')warn.push('사업개시번호가 0으로만 되어 있어 비워 두었습니다.');
+  ['공사명','K2B 번호','계약일','계약 시작','계약 종료','대가','횟수'].forEach(function(x){if(done.indexOf(x)<0)warn.push(x+'을(를) 읽지 못했습니다. 직접 넣어 주세요.');});
+  readForm();
+  r.info.fileName=fname;r.info.readAt=new Date().toISOString();cur.k2bInfo=r.info;renderK2bInfo(cur);
+  dirty=true;recalc();
+  var cat=CAT_FULL[r.cat]||r.cat;
+  $('k2b-msg').className='msg';
+  $('k2b-msg').innerHTML='<span class="tag t-ok">읽음</span>'+esc(fname)+' — '+done.length+'개 칸을 채웠습니다. '+
+    '기관 구분은 발주자 이름("'+esc(r.info.owner.name||'?')+'")으로 <b>'+esc(cat)+'</b>(으)로 골랐어요. 다르면 바꿔 주세요.'+
+    '<br>발주 부서·계약 부서·담당자·회당 단가는 K2B에 없어서 직접 넣어 주세요.'+
+    (warn.length?'<div class="msg warn">⚠ '+warn.map(esc).join('<br>⚠ ')+'</div>':'');
+}
+function renderK2bInfo(c){
+  var i=c&&c.k2bInfo,box=$('k2b-info');
+  if(!i){box.classList.add('hide');return;}
+  box.classList.remove('hide');
+  var o=i.owner||{},w=i.work||{},b=i.builder||{};
+  function row(k,v){return v?'<tr><th>'+k+'</th><td>'+esc(v)+'</td></tr>':'';}
+  $('k2b-info-body').innerHTML='<table>'+
+    row('발주자',o.name)+row('발주자 대표자',o.ceo)+row('발주자 사업자번호',o.bizNo)+row('발주자 주소',o.addr)+row('발주자 연락처',o.tel)+row('발주자 유형 (K2B)',o.type)+
+    row('공사기간',w.period)+row('공사금액',w.amount?won(w.amount)+'원':'')+row('현장책임자',w.manager)+row('현장 연락처',w.managerTel)+
+    row('시공사',b.name)+row('시공사 대표자',b.ceo)+row('법인등록번호',b.corpNo)+row('시공사 사업자번호',b.bizNo)+row('건설면허번호',b.license)+row('시공사 주소',b.addr)+row('시공사 연락처',b.tel)+
+    row('읽은 파일',i.fileName)+'</table><div class="note">주소처럼 두 줄로 된 칸은 순서가 섞일 수 있으니 갑지에 쓸 때 확인해 주세요.</div>';
+}
+document.addEventListener('input',function(e){if(e.target.classList&&e.target.classList.contains('k2b'))e.target.classList.remove('k2b');});
+document.addEventListener('change',function(e){if(e.target.id==='f-cat')e.target.classList.remove('k2b');});
+
+// ===== 계산 =====
+function recalc(){
+  var c=readForm(),h=[],warn=[];
+  var amt=num(c.amount),v=num(c.visits),unit=num(c.unit);
+  var yong=isYongyeok(c);
+  var ctTxt=contractType(c);ctTxt=FORM_LABEL[ctTxt]||ctTxt;
+  if(needAmount(c))h.push('<span class="tag t-warn">용역 여부: 대가를 넣어 주세요</span><span class="tag t-warn">서귀포시는 300만원 이상만 용역</span>');
+  else h.push('<span class="tag '+(yong?'t-pri':'t-ok')+'">'+(yong?'용역':'용역 아님')+'</span><span class="tag t-pri">계약서류: '+esc(ctTxt)+'</span>');
+  if(unit&&v){
+    var tot=unit*v,sup=unit/1.1;
+    h.push('회당 단가 <b>'+won(unit)+'원</b> × '+v+'회 = <b>'+won(tot)+'원</b> · 공급가 단가 '+won(sup)+'원 (소수점은 그대로 두고 표시만 반올림)');
+    if(amt&&tot!==amt)warn.push('단가×횟수('+won(tot)+')가 K2B 대가('+won(amt)+')와 다릅니다.');
+  }else if(amt&&v){
+    h.push('대가 ÷ 횟수 = '+won(amt/v)+'원 (회당 단가를 넣어 주세요)');
+  }
+  if(amt)h.push('대가 '+moneyText(amt));
+  if(c.changed){
+    var ca=num(c.camount),cv=num(c.cvisits);
+    if(ca||cv)h.push('변경 후: '+(cv||v)+'회, '+(ca?moneyText(ca):'금액 그대로')+(c.cendDate?', 종료 '+kdate(c.cendDate):'')+' — 내역서 검은 줄(변경 전)도 보이게 출력');
+  }
+  if(c.startDate&&c.endDate){
+    var days=Math.round((parseD(c.endDate)-parseD(c.startDate))/86400000)+1;
+    h.push('계약기간 '+kdate(c.startDate)+' ~ '+kdate(c.changed&&c.cendDate?c.cendDate:c.endDate)+' (총 '+days+'일)');
+  }
+  var end=c.realEnd||(c.changed&&c.cendDate)||c.endDate;
+  if(end){var sub=nextWeekday(end);if(sub&&iso(sub)!==end)h.push('완료일 '+kdate(end)+'이 주말 → 완료서류 제출일은 <b>'+kdate(iso(sub))+'</b>');}
+  if(c.site&&!c.siteOk)warn.push('현장 소재지 확인 필요 (K2B 주소는 시공업체가 잘못 올리는 경우가 있음)');
+  if(c.site&&c.work){var m=c.site.match(/([가-힣]+[리동읍면])(?=\s|\d|$)/g);if(m&&!m.some(function(x){return c.work.indexOf(x)>=0;}))warn.push('소재지('+m.join(',')+')가 공사명에 없습니다.');}
+  $('wrap-design').classList.toggle('hide',!(yong&&(c.cat==='도청'||c.cat==='교육청')));
+  $('calc').innerHTML=h.join('<br>')+(warn.length?'<div class="msg warn">⚠ '+warn.map(esc).join('<br>⚠ ')+'</div>':'');
+  renderStages();
+}
+
+// ===== 단계별 서류 표시 =====
+function fileName(c,stage){
+  var dept=(CAT_FULL[c.cat]&&c.cat!=='민간'?c.cat+' ':'')+(c.agency||'');
+  var d='';
+  if(stage==='계약')d=c.contractDate;
+  else if(stage==='착수')d=c.startDate;
+  else if(stage==='완료'){var e=c.realEnd||(c.changed&&c.cendDate)||c.endDate;var s=nextWeekday(e);d=s?iso(s):'';}
+  else if(stage==='청구')d=c.claimMonth?c.claimMonth+'-01':'';
+  var ds=d?ymd(parseD(d)):'날짜미정';if(stage==='청구'&&d)ds=ds.slice(0,6);
+  return stage+'서류_'+(c.title||'계약명')+'_'+dept.trim()+'_'+ds+'.pdf';
+}
+function renderStages(){
+  if(!cur)return;var c=cur,h='';
+  c.status=c.status||{};
+  STAGES.forEach(function(s){
+    var sd=stageDocs(c,s),m=c.methods[s]||defaultMethod(c.cat,s),st=c.status[s]||'';
+    var stTag=st==='요청'?'<span class="tag t-warn">작성 요청</span>':st==='작성됨'?'<span class="tag t-ok">작성됨</span>':st==='제출'?'<span class="tag t-ok">제출함</span>':'<span class="tag" style="background:var(--bg2);color:var(--sub)">준비</span>';
+    var needNo=sd.order.some(function(t){return /^공문/.test(t);});
+    var changed=Object.keys(sd.ov).length||((c.docExtra||{})[s]||[]).length;
+    var open=stageOpen(c,s);
+    h+='<div class="stage'+(open?'':' closed')+'"><h4><span class="sh" onclick="toggleStage(\''+s+'\')">'+(open?'▾':'▸')+' '+s+'서류 '+stTag+' <span class="note" style="font-weight:normal">체크 '+sd.order.length+'개</span></span>'+
+       '<span style="display:flex;gap:6px">'+(open&&changed?'<button class="sm" type="button" onclick="resetDocs(\''+s+'\')">기관 기본값으로</button>':'')+
+       '<button class="sm" type="button" onclick="toggleStage(\''+s+'\')">'+(open?'숨기기':'펼치기')+'</button></span></h4>';
+    if(!open){h+='</div>';return;}
+    h+='<div class="meta">제출: <b>'+esc(m)+'</b>'+(copiesFor(c,s)>1?' · <b>'+copiesFor(c,s)+'부</b> 출력':'')+
+       (needNo?' · '+(c.docNos[s]?esc(c.docNos[s]):'<span style="color:var(--warn)">공문 번호 미정</span>'):(is24(m)?' · 문서24라 공문 없음':''))+'</div>';
+    var ft=formType(c),hidden=0;
+    if(s==='계약'){
+      h+='<div class="ftype"><label>계약서식 유형<select onchange="setFormType(this.value)">'+
+        FORM_TYPES.map(function(x){return '<option value="'+x+'"'+(x===ft?' selected':'')+'>'+esc(FORM_LABEL[x])+(x===autoFormType(c)?' — 기관 기본':'')+'</option>';}).join('')+
+        '</select></label><label class="chk"><input type="checkbox"'+(showAllForms?' checked':'')+' onchange="showAllForms=this.checked;renderStages()"> 모든 서식 보기</label></div>';
+    }
+    sd.info.forEach(function(d){h+='<div class="dinfo">'+esc(d.t)+'</div>';});
+    sd.groups.forEach(function(g){
+      var items=g.items;
+      // 계약: 공통과 고른 유형만 보이고, 다른 유형은 체크된 서식만 보인다
+      if(s==='계약'&&g.t&&g.t!==ft&&!showAllForms){
+        items=items.filter(function(x){return sd.on(x);});hidden+=g.items.length-items.length;
+        if(!items.length)return;
+      }
+      var hasRec=items.some(function(x){return sd.rec[x];});
+      h+='<div class="dgrp'+(hasRec?' rec':'')+'"><div class="gh">'+esc(g.g)+'</div><div class="ditems">';
+      items.forEach(function(x){
+        var on=sd.on(x),r=sd.rec[x],ord=sd.order.indexOf(x);
+        var mk=sd.ov.hasOwnProperty(x)?(on?'<span class="mk add">직접 추가</span>':'<span class="mk del">직접 뺌</span>'):'';
+        h+='<label class="ditem'+(on?'':' off')+'"><input type="checkbox" data-s="'+s+'" data-n="'+esc(x)+'"'+(on?' checked':'')+' onchange="toggleDoc(this)">'+
+           '<span><span class="ord">'+(on?(ord+1)+'.':'')+'</span>'+esc(x)+mk+(r&&r.note&&on?' <span class="note">— '+esc(r.note)+'</span>':'')+'</span></label>';
+      });
+      h+='</div></div>';
+    });
+    if(hidden)h+='<div class="note" style="margin-top:6px">다른 유형 서식 '+hidden+'개는 숨겼습니다. 필요하면 "모든 서식 보기"를 체크하세요.</div>';
+    h+='<div class="dadd"><input id="dadd-'+s+'" placeholder="목록에 없는 서류 이름" onkeydown="if(event.key===\'Enter\')addDoc(\''+s+'\')"><button class="sm" type="button" onclick="addDoc(\''+s+'\')">+ 서류 추가</button></div>';
+    if(!sd.order.length){h+='</div>';return;}
+    h+='<div class="fn">'+esc(fileName(c,s))+'</div>';
+    h+='<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">'+
+       '<button class="sm pri" onclick="requestStage(\''+s+'\')">Claude에게 작성 요청</button>'+
+       '<select class="sm" style="width:auto;font-size:13px;padding:3px" onchange="setStatus(\''+s+'\',this.value)">'+
+       ['','요청','작성됨','제출'].map(function(x){return '<option value="'+x+'"'+(x===st?' selected':'')+'>'+(x||'준비')+'</option>';}).join('')+'</select></div>';
+    h+='</div>';
+  });
+  $('stages').innerHTML=h;
+}
+// 펼침 상태: 착수까지 끝나면(작성됨·제출) 계약·착수는 접고 완료·청구를 펼친다. 청구까지 제출하면 모두 접는다.
+// 사용자가 직접 누른 것은 그 계약을 보는 동안 유지한다.
+var openState={},showAllForms=false;
+function setFormType(v){readForm();cur.formType=(v===autoFormType(cur))?'':v;dirty=true;recalc();}
+function stageOpen(c,s){
+  if(openState.hasOwnProperty(s))return openState[s];
+  var st=c.status||{},done=function(k){return st[k]==='작성됨'||st[k]==='제출';};
+  if(st['청구']==='제출')return false;
+  var late=done('착수');
+  return (s==='계약'||s==='착수')?!late:late;
+}
+function toggleStage(s){if(!cur)return;openState[s]=!stageOpen(cur,s);renderStages();}
+function requestStage(s){
+  readForm();
+  if(checkedDocs(cur,s).some(function(t){return /^공문/.test(t);})&&!cur.docNos[s])assignNo(s,true);
+  cur.status[s]='요청';cur.requestedAt=cur.requestedAt||{};cur.requestedAt[s]=new Date().toISOString();
+  // 처리 도구가 그대로 따를 서식 목록(PDF 순서)
+  cur.docList=cur.docList||{};cur.docList[s]=checkedDocs(cur,s);
+  renderStages();saveContract('요청');
+}
+function setStatus(s,v){readForm();cur.status[s]=v;renderStages();dirty=true;}
+function assignNo(s,silent){
+  if(!DATA){
+    if(silent)return;
+    if(!accessToken)showLoginPop('공문 번호를 받으려면 구글 로그인이 필요해요.<br>계약 대장에서 마지막 공문 번호를 확인해야 다음 번호를 줄 수 있어요. 로그인한 뒤 [받기]를 다시 눌러 주세요.');
+    else alert('계약 대장을 불러오는 중입니다. 잠시 후 [받기]를 다시 눌러 주세요.');
+    return;
+  }
+  var y=String(new Date().getFullYear()),last=DATA.docSeq[y]||0;
+  if($('n-'+s).value&&!silent&&!confirm(s+' 공문 번호가 이미 있습니다. 새 번호로 바꿀까요?'))return;
+  last+=1;DATA.docSeq[y]=last;
+  var no='공문 '+y+'-'+String(last).padStart(4,'0');
+  $('n-'+s).value=no;readForm();renderStages();dirty=true;
+}
+
+// ===== 계약 저장·불러오기 =====
+function nextNo(){
+  var y=String(new Date().getFullYear()).slice(2),mx=0;
+  (DATA?DATA.contracts:[]).forEach(function(c){var m=/^(\d\d)-(\d+)/.exec(c.no||'');if(m&&m[1]===y)mx=Math.max(mx,+m[2]);});
+  return y+'-'+String(mx+1).padStart(3,'0');
+}
+function newContract(){
+  if(dirty&&!confirm('저장하지 않은 내용이 있습니다. 새로 시작할까요?'))return;
+  cur={id:'C'+Date.now(),cat:'서귀포시',methods:{},docNos:{},status:{},no:nextNo()};
+  $('edit-title').textContent='새 계약';$('btn-del').classList.add('hide');
+  $('f-title').dataset.touched='';$('f-estimate').dataset.touched='';
+  writeForm(cur);onOfficerFields();dirty=false;
+}
+function openContract(id){
+  var c=DATA.contracts.find(function(x){return x.id===id;});if(!c)return;
+  cur=JSON.parse(JSON.stringify(c));
+  if(!cur.work&&cur.title)cur.work=cur.title.replace(/\s*(건설)?재해예방\s*기술지도\s*(용역)?\s*$/,'');
+  $('edit-title').textContent=(c.no||'')+' '+(c.title||'');$('btn-del').classList.remove('hide');
+  $('f-title').dataset.touched='1';
+  writeForm(cur);onOfficerFields();showTab('edit');dirty=false;window.scrollTo(0,0);
+}
+function rememberOfficer(c){
+  if(!c.officer&&!c.agency)return;
+  var off=findOfficer(c.cat,c.agency,c.officer);
+  if(!off||(c.officer&&off.name!==c.officer)){
+    if(!c.officer)return;
+    off={cat:c.cat,dept:c.agency,name:c.officer,methods:{},extras:{},copies:{},memo:'',estimate:false};
+    DATA.officers.push(off);
+  }
+  STAGES.forEach(function(s){if(c.methods[s])off.methods[s]=c.methods[s];});
+  off.estimate=!!c.estimate;
+}
+async function saveContract(reason){
+  if(!DATA){if(!accessToken)showLoginPop('저장하려면 구글 로그인이 필요해요.<br>로그인한 뒤 [저장]을 다시 눌러 주세요. 입력한 내용은 그대로 남습니다.');else alert('계약 대장을 불러오는 중입니다. 잠시 후 다시 눌러 주세요.');return;}
+  var c=readForm();
+  if(!c.title){alert('공사명(계약명)을 넣어 주세요.');return;}
+  STAGES.forEach(function(s){if(!c.methods[s]){c.methods[s]=defaultMethod(c.cat,s);setMethod($('m-'+s),c.methods[s]);}});
+  var i=DATA.contracts.findIndex(function(x){return x.id===c.id;});
+  c.updated=new Date().toISOString();delete c.legacy;
+  if(i>=0)DATA.contracts[i]=JSON.parse(JSON.stringify(c));else DATA.contracts.unshift(JSON.parse(JSON.stringify(c)));
+  rememberOfficer(c);
+  $('edit-title').textContent=(c.no||'')+' '+c.title;$('btn-del').classList.remove('hide');
+  var ok=await persist();
+  if(ok){dirty=false;$('save-msg').textContent=(reason==='요청'?'작성 요청을 저장했습니다. Claude에게 "계약서류앱 요청 처리해"라고 말해 주세요.':'저장했습니다 ')+new Date().toLocaleTimeString('ko-KR');}
+}
+async function deleteContract(){
+  if(!confirm('이 계약을 대장에서 지울까요? (되돌릴 수 없음)'))return;
+  DATA.contracts=DATA.contracts.filter(function(x){return x.id!==cur.id;});
+  await persist();dirty=false;newContract();showTab('db');
+}
+
+// ===== 대장 =====
+function progress(c){
+  var s=c.status||{},out=[];
+  STAGES.forEach(function(k){if(s[k])out.push(k+(s[k]==='요청'?'⏳':s[k]==='제출'?'✓':'·'));});
+  if(!out.length&&c.claimAmount)return '청구 완료(옛 대장)';
+  if(!out.length&&c.legacy)return '옛 대장';
+  return out.join(' ');
+}
+function renderDB(){
+  if(!DATA){$('db-body').innerHTML='<tr><td colspan="8">구글 로그인 후 불러옵니다.</td></tr>';return;}
+  var q=$('q').value.trim(),cat=$('q-cat').value,st=$('q-st').value;
+  var rows=DATA.contracts.filter(function(c){
+    if(cat&&c.cat!==cat)return false;
+    if(st==='req'&&!STAGES.some(function(s){return (c.status||{})[s]==='요청';}))return false;
+    if(st==='open'&&(c.claimAmount||(c.status||{})['청구']==='제출'))return false;
+    if(q&&[c.no,c.title,c.agency,c.dept,c.officer].join(' ').indexOf(q)<0)return false;
+    return true;
+  });
+  rows.sort(function(a,b){return String(b.no).localeCompare(String(a.no));});
+  $('db-count').textContent=rows.length+'건';
+  $('db-body').innerHTML=rows.map(function(c){
+    return '<tr class="click" onclick="openContract(\''+c.id+'\')"><td>'+esc(c.no)+'</td><td>'+esc(c.title)+'</td><td>'+esc(c.cat)+'</td><td>'+esc(c.agency)+(c.officer?' · '+esc(c.officer):'')+'</td><td class="num">'+(c.amount?won(num(c.amount)):'')+'</td><td style="white-space:nowrap">'+esc(c.startDate||'')+' ~ '+esc(c.endDate||'')+'</td><td>'+esc(c.visits||'')+'</td><td>'+esc(progress(c))+'</td></tr>';
+  }).join('');
+}
+
+// ===== 담당자 =====
+function renderOfficers(){
+  if(!DATA){$('off-list').innerHTML='<div class="note">구글 로그인 후 불러옵니다.</div>';return;}
+  var cat=$('o-cat').value,h='';
+  DATA.officers.forEach(function(o,i){
+    if(cat&&o.cat!==cat)return;
+    h+='<div class="offi"><div class="grid">'+
+      '<label>기관<select data-i="'+i+'" data-k="cat">'+CATS.map(function(x){return '<option'+(x===o.cat?' selected':'')+'>'+x+'</option>';}).join('')+'</select></label>'+
+      '<label>부서<input data-i="'+i+'" data-k="dept" value="'+esc(o.dept)+'"></label>'+
+      '<label>담당자<input data-i="'+i+'" data-k="name" value="'+esc(o.name)+'"></label>';
+    STAGES.forEach(function(s){h+='<label>'+s+' 제출'+methodSelectHtml('data-i="'+i+'" data-k="m.'+s+'"',(o.methods||{})[s]||'')+'</label>';});
+    STAGES.forEach(function(s){h+='<label>'+s+' 추가 서류 (쉼표로)<input data-i="'+i+'" data-k="x.'+s+'" value="'+esc(((o.extras||{})[s]||[]).join(', '))+'"></label>';});
+    STAGES.forEach(function(s){h+='<label>'+s+' 부수<input inputmode="numeric" data-i="'+i+'" data-k="c.'+s+'" value="'+esc((o.copies||{})[s]||'')+'" placeholder="1"></label>';});
+    h+='<label class="chk"><input type="checkbox" data-i="'+i+'" data-k="estimate"'+(o.estimate?' checked':'')+'> 견적서 요청하는 담당자</label>'+
+      '<label class="wide">메모<input data-i="'+i+'" data-k="memo" value="'+esc(o.memo||'')+'"></label>'+
+      '</div><button class="sm" style="margin-top:6px" onclick="delOfficer('+i+')">삭제</button></div>';
+  });
+  $('off-list').innerHTML=h||'<div class="note">없음</div>';
+}
+function collectOfficers(){
+  document.querySelectorAll('#off-list [data-i]').forEach(function(el){
+    var o=DATA.officers[+el.dataset.i],k=el.dataset.k,v=el.type==='checkbox'?el.checked:el.value.trim();
+    o.methods=o.methods||{};o.extras=o.extras||{};o.copies=o.copies||{};
+    if(k.indexOf('m.')===0){if(v)o.methods[k.slice(2)]=v;else delete o.methods[k.slice(2)];}
+    else if(k.indexOf('x.')===0){var a=v?v.split(',').map(function(x){return x.trim();}).filter(Boolean):[];if(a.length)o.extras[k.slice(2)]=a;else delete o.extras[k.slice(2)];}
+    else if(k.indexOf('c.')===0){if(num(v)>1)o.copies[k.slice(2)]=num(v);else delete o.copies[k.slice(2)];}
+    else o[k]=v;
+  });
+}
+function addOfficer(){if(!DATA)return;collectOfficers();DATA.officers.unshift({cat:$('o-cat').value||'서귀포시',dept:'',name:'',methods:{},extras:{},copies:{},memo:'',estimate:false});renderOfficers();}
+function delOfficer(i){if(!confirm('이 담당자를 지울까요?'))return;collectOfficers();DATA.officers.splice(i,1);renderOfficers();}
+async function saveOfficers(){if(!DATA)return;collectOfficers();if(await persist())$('off-msg').textContent='저장했습니다 '+new Date().toLocaleTimeString('ko-KR');}
+
+// ===== 탭 =====
+function showTab(t){
+  ['edit','db','off'].forEach(function(x){$('pg-'+x).classList.toggle('hide',x!==t);$('tab-'+x).classList.toggle('on',x===t);});
+  if(t==='db')renderDB();if(t==='off')renderOfficers();
+}
+
+// ===== 구글 로그인 =====
+function setLoginUI(ok){
+  $('login-status').textContent=ok?'구글 드라이브 연결됨 ✓':'구글 드라이브 미연결';
+  $('login-btn').textContent=ok?'연결 해제':'구글 로그인';
+  $('login-btn').onclick=ok?handleLogout:handleLogin;
+}
+function handleLogin(){
+  if(!window.google||!google.accounts){alert('구글 로그인 모듈을 불러오는 중입니다. 잠시 후 다시 눌러 주세요.');return;}
+  tokenClient=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,callback:function(r){
+    if(r.access_token){accessToken=r.access_token;localStorage.setItem('cd_token',r.access_token);localStorage.setItem('cd_expiry',String(Date.now()+55*60000));setLoginUI(true);loadFromDrive();}
+  }});
+  tokenClient.requestAccessToken();
+}
+// 로그인 안내 창: 로그인 안 된 채로 계약 입력을 시작하면 한 번 띄운다 ([나중에]를 누르면 저장할 때까지 다시 안 띄움).
+// 구글 로그인 창은 사용자가 버튼을 눌러야 열리므로 안내 창의 [구글 로그인] 버튼으로 연다.
+var loginPopShown=false;
+function showLoginPop(msg){
+  if(accessToken)return;
+  $('login-pop-m').innerHTML=msg||'로그인해야 계약 대장을 불러오고 입력한 내용을 저장할 수 있어요.<br>입력한 내용은 로그인해도 그대로 남습니다.';
+  $('login-pop').classList.add('on');loginPopShown=true;
+}
+function closeLoginPop(){$('login-pop').classList.remove('on');}
+function askLoginOnce(){if(!accessToken&&!loginPopShown)showLoginPop();}
+function handleLogout(){accessToken=null;localStorage.removeItem('cd_token');localStorage.removeItem('cd_expiry');setLoginUI(false);}
+function tryAutoLogin(){
+  var t=localStorage.getItem('cd_token'),e=+localStorage.getItem('cd_expiry');
+  if(t&&e>Date.now()){accessToken=t;setLoginUI(true);loadFromDrive();}
+}
+function expire(){handleLogout();showLoginPop('구글 로그인이 만료됐어요. 다시 로그인해 주세요.<br>입력한 내용은 그대로 있습니다.');}
+
+// ===== 드라이브 =====
+async function gfetch(url,opt){
+  opt=opt||{};opt.headers=Object.assign({'Authorization':'Bearer '+accessToken},opt.headers||{});
+  var r=await fetch(url,opt);
+  if(r.status===401){expire();throw new Error('로그인 만료');}
+  if(!r.ok){var t=await r.text();throw new Error('드라이브 오류 '+r.status+': '+t.slice(0,200));}
+  return r;
+}
+async function findDataFile(){
+  var q="name='"+DATA_NAME+"' and trashed=false";
+  var r=await gfetch('https://www.googleapis.com/drive/v3/files?fields=files(id,modifiedTime)&q='+encodeURIComponent(q));
+  var j=await r.json();return j.files&&j.files[0];
+}
+async function loadFromDrive(){
+  $('save-st').textContent='· 불러오는 중…';
+  try{
+    var f=await findDataFile();
+    if(!f){$('save-st').textContent='';alert('드라이브에서 "'+DATA_NAME+'" 파일을 찾지 못했습니다. 기술지도_어시스턴트\\계약서류앱 폴더에 있는지 확인해 주세요.');return;}
+    fileId=f.id;fileModified=f.modifiedTime;
+    var r=await gfetch('https://www.googleapis.com/drive/v3/files/'+fileId+'?alt=media');
+    DATA=await r.json();
+    DATA.docSeq=DATA.docSeq||{};DATA.officers=DATA.officers||[];DATA.contracts=DATA.contracts||[];
+    $('save-st').textContent='· 계약 '+DATA.contracts.length+'건';
+    if(!cur||!dirty)newContract();else{fillLists();recalc();}
+    renderDB();
+  }catch(e){$('save-st').textContent='';alert('불러오기 실패: '+e.message);}
+}
+async function persist(){
+  if(!accessToken){showLoginPop('저장하려면 구글 로그인이 필요해요.<br>로그인한 뒤 [저장]을 다시 눌러 주세요. 입력한 내용은 그대로 남습니다.');return false;}
+  try{
+    $('save-st').textContent='· 저장 중…';
+    var meta=await gfetch('https://www.googleapis.com/drive/v3/files/'+fileId+'?fields=modifiedTime');
+    var mt=(await meta.json()).modifiedTime;
+    if(fileModified&&mt!==fileModified){
+      if(!confirm('다른 곳(다른 기기나 Claude)에서 데이터가 바뀌었습니다.\n그대로 저장하면 그쪽 변경이 사라질 수 있어요.\n[확인] 그래도 저장 / [취소] 저장 안 함 (새로고침 후 다시 입력)')){$('save-st').textContent='';return false;}
+    }
+    DATA.updated=new Date().toISOString();
+    var r=await gfetch('https://www.googleapis.com/upload/drive/v3/files/'+fileId+'?uploadType=media&fields=modifiedTime',{method:'PATCH',headers:{'Content-Type':'application/json; charset=UTF-8'},body:JSON.stringify(DATA,null,1)});
+    fileModified=(await r.json()).modifiedTime;
+    $('save-st').textContent='· 계약 '+DATA.contracts.length+'건 · 저장됨';
+    return true;
+  }catch(e){$('save-st').textContent='';alert('저장 실패: '+e.message);return false;}
+}
+
+// ===== 시작 =====
+function init(){
+  $('f-cat').innerHTML=CATS.map(function(x){return '<option value="'+x+'">'+CAT_FULL[x]+'</option>';}).join('');
+  var co=CATS.map(function(x){return '<option value="'+x+'">'+x+'</option>';}).join('');
+  $('q-cat').innerHTML+=co;$('o-cat').innerHTML+=co;
+  $('f-title').addEventListener('input',function(){this.dataset.touched='1';});
+  $('f-estimate').addEventListener('change',function(){this.dataset.touched='1';});
+  document.addEventListener('input',function(e){if(e.target.closest&&e.target.closest('#pg-edit'))dirty=true;});
+  window.addEventListener('beforeunload',function(e){if(dirty){e.preventDefault();e.returnValue='';}});
+  cur={id:'C'+Date.now(),cat:'서귀포시',methods:{},docNos:{},status:{}};
+  writeForm(cur);
+  renderDB();
+  window.addEventListener('load',tryAutoLogin);
+  // 계약 입력 화면의 칸을 처음 누르면(또는 K2B를 올리면) 로그인 여부 확인
+  // (입력칸만. 버튼은 누르는 순간 창이 떠서 클릭이 막히므로 버튼 쪽에서 따로 안내)
+  document.addEventListener('focusin',function(e){var t=e.target;if(t.closest&&t.closest('#pg-edit')&&/^(INPUT|TEXTAREA)$/.test(t.tagName)&&t.type!=='file'&&t.type!=='checkbox')askLoginOnce();});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeLoginPop();});
+}
+init();
+</script>
+</body>
+</html>
