@@ -363,17 +363,58 @@ function findOfficer(cat,agency,name){
   var ag=(agency||'').trim(),nm=(name||'').trim();
   var list=DATA.officers.filter(function(o){return o.cat===cat;});
   var hit=null;
-  if(nm)hit=list.find(function(o){return o.name===nm&&(!ag||ag.indexOf(o.dept)>=0||o.dept.indexOf(ag)>=0);})||list.find(function(o){return o.name===nm;});
+  // 같은 이름이라도 과가 다르면 다른 담당자로 본다(인사이동은 movedOfficer로 따로 알린다).
+  if(nm)hit=list.find(function(o){return o.name===nm&&sameDept(ag,o.dept);});
+  if(!hit&&nm&&!ag)hit=list.find(function(o){return o.name===nm;});
   if(!hit&&ag)hit=list.find(function(o){return /미상/.test(o.name)&&(ag.indexOf(o.dept)>=0);});
   return hit||null;
+}
+function sameDept(ag,dept){ag=(ag||'').trim();dept=(dept||'').trim();return !ag||!dept||ag.indexOf(dept)>=0||dept.indexOf(ag)>=0;}
+// 인사이동: 같은 이름의 담당자가 다른 기관·다른 과에 기억돼 있으면 그 기록을 돌려준다.
+function movedOfficer(cat,agency,name){
+  if(!DATA)return null;var nm=(name||'').trim();if(!nm||/미상/.test(nm))return null;
+  if(findOfficer(cat,agency,name))return null;
+  return DATA.officers.find(function(o){return o.name===nm&&(o.cat!==cat||!sameDept(agency,o.dept));})||null;
+}
+function officerPrefsText(o){
+  var t=[];
+  STAGES.forEach(function(s){
+    var p=[];
+    if(o.methods&&o.methods[s])p.push('제출 '+o.methods[s]);
+    if(o.extras&&o.extras[s]&&o.extras[s].length)p.push('넣는 서류 '+o.extras[s].join(', '));
+    if(o.drops&&o.drops[s]&&o.drops[s].length)p.push('빼는 서류 '+o.drops[s].join(', '));
+    if(p.length)t.push(s+' — '+p.join(' · '));
+  });
+  if(o.naeForm)t.push('착공 내역서 양식 — '+o.naeForm);
+  if(o.memo)t.push('메모 — '+o.memo);
+  return t;
+}
+function copyMovedOfficer(){
+  var c=readForm(),old=movedOfficer(c.cat,c.agency,c.officer);if(!old)return;
+  var o=JSON.parse(JSON.stringify(old));
+  o.cat=c.cat;o.dept=c.agency;o.movedFrom=(CAT_FULL[old.cat]||old.cat)+' '+old.dept;
+  DATA.officers.push(o);dirty=true;
+  STAGES.forEach(function(s){var el=$('m-'+s);if(o.methods&&o.methods[s])setMethod(el,o.methods[s]);});
+  onOfficerFields();
 }
 function defaultMethod(cat,stage){
   if(cat==='서귀포시'&&stage==='착수')return '문서24';
   return '직접 제출';
 }
 // 단계별 서류 목록: [{t:이름, opt:선택여부, note:설명}]
-function docsFor(c,stage){
-  var L=[],off=findOfficer(c.cat,c.agency,c.officer),m=(c.methods||{})[stage]||'';
+// 담당자 설정(빼는 서류)을 적용한 목록. raw=true면 기관 기본값만(담당자 넣는·빼는 서류 없이).
+function docsFor(c,stage,raw){
+  var L=docsBase(c,stage,raw);if(raw)return L;
+  var off=findOfficer(c.cat,c.agency,c.officer),dr=(off&&off.drops&&off.drops[stage])||[];
+  if(!dr.length)return L;
+  var gone=L.filter(function(d){return !d.info&&dr.indexOf(d.t)>=0;}).map(function(d){return d.t;});
+  if(!gone.length)return L;
+  L=L.filter(function(d){return d.info||gone.indexOf(d.t)<0;});
+  L.push({info:true,t:'이 담당자는 '+gone.join(', ')+'을(를) 받지 않아 체크를 뺐습니다 (필요하면 다시 체크).'});
+  return L;
+}
+function docsBase(c,stage,raw){
+  var L=[],off=raw?null:findOfficer(c.cat,c.agency,c.officer),m=(c.methods||{})[stage]||'';
   var gm=!is24(m);
   var ex=(off&&off.extras&&off.extras[stage])||[];
   var yong=isYongyeok(c);
@@ -556,7 +597,7 @@ function buildMethodGrid(){
   var h='';
   STAGES.forEach(function(s){
     h+='<label>'+s+' 제출 방법'+methodSelectHtml('id="m-'+s+'"','')+'</label>'+
-       '<label>'+s+' 공문 번호<span style="display:flex;gap:4px"><input id="n-'+s+'" placeholder="공문 2026-000-'+(STAGES.indexOf(s)+1)+'" oninput="renderStages()"><button class="sm" type="button" onclick="assignNo(\''+s+'\')">받기</button></span></label>';
+       '<label>'+s+' 공문 번호<span style="display:flex;gap:4px"><input id="n-'+s+'" placeholder="공문 2026-0000-'+(STAGES.indexOf(s)+1)+'" oninput="renderStages()"><button class="sm" type="button" onclick="assignNo(\''+s+'\')">받기</button></span></label>';
   });
   $('method-grid').innerHTML=h;
 }
@@ -571,10 +612,16 @@ function onOfficerFields(){
   if(off){
     STAGES.forEach(function(s){var el=$('m-'+s);if(!el.value&&off.methods&&off.methods[s])setMethod(el,off.methods[s]);});
     if(off.estimate&&!$('f-estimate').dataset.touched)$('f-estimate').checked=true;
-    msg='<span class="tag t-ok">기억된 담당자</span>'+esc(off.dept)+' '+esc(off.name)+(off.memo?' · '+esc(off.memo):'');
-    var ex=[];STAGES.forEach(function(s){if(off.extras&&off.extras[s]&&off.extras[s].length)ex.push(s+': '+off.extras[s].join(', '));});
-    if(ex.length)msg+='<br>추가 서류 — '+esc(ex.join(' / '));
-  }else if(c.officer){msg='<span class="tag t-warn">처음 보는 담당자</span>저장하면 이 담당자의 제출 방법을 기억합니다.';}
+    msg='<span class="tag t-ok">기억된 담당자</span>'+esc(off.dept)+' '+esc(off.name)+(off.movedFrom?' (예전 '+esc(off.movedFrom)+')':'');
+    var pt=officerPrefsText(off);if(pt.length)msg+='<br>'+pt.map(esc).join('<br>');
+  }else{
+    var mv=movedOfficer(c.cat,c.agency,c.officer);
+    if(mv){
+      msg='<div class="dinfo"><b>인사이동?</b> '+esc(mv.name)+' 님은 예전에 <b>'+esc((CAT_FULL[mv.cat]||mv.cat)+' '+mv.dept)+'</b>에서 이렇게 냈어요.<br>'+
+        (officerPrefsText(mv).map(esc).join('<br>')||'(기억된 설정 없음)')+
+        '<div style="margin-top:6px"><button class="sm pri" type="button" onclick="copyMovedOfficer()">이 설정 그대로 쓰기</button> <span class="note">안 누르면 새 담당자로 저장합니다. 예전 과 기록은 그대로 남아요.</span></div></div>';
+    }else if(c.officer)msg='<span class="tag t-warn">처음 보는 담당자</span>저장하면 이 담당자의 제출 방법과 넣고 뺀 서류를 기억합니다.';
+  }
   STAGES.forEach(function(s){$('m-'+s).options[0].text='선택 안 함 (기본: '+defaultMethod(c.cat,s)+')';});
   $('officer-msg').innerHTML=msg;
   recalc();
@@ -850,10 +897,10 @@ function requestStage(s){
 }
 function setStatus(s,v){readForm();cur.status[s]=v;renderStages();dirty=true;}
 function assignNo(s,silent){
-  // 공문 번호 = 공문 <계약 연도>-<계약번호 세 자리>-<단계 번호>  (계약 1·착수 2·완료 3·청구 4)
+  // 공문 번호 = 공문 <계약 연도>-<계약번호 네 자리>-<단계 번호>  (계약 1·착수 2·완료 3·청구 4)
   var m=/^\s*(\d{2})-0*(\d+)\s*$/.exec($('f-no').value||'');
   if(!m){if(!silent)alert('계약번호(회사)를 먼저 넣어 주세요. 예: 26-110');return;}
-  var no='공문 20'+m[1]+'-'+m[2].padStart(3,'0')+'-'+(STAGES.indexOf(s)+1);
+  var no='공문 20'+m[1]+'-'+m[2].padStart(4,'0')+'-'+(STAGES.indexOf(s)+1);
   var old=$('n-'+s).value;
   if(old===no)return;
   if(old&&(silent||!confirm(s+' 공문 번호가 이미 있습니다.\n지금: '+old+'\n새 번호: '+no+'\n바꿀까요?')))return;
@@ -891,6 +938,16 @@ function rememberOfficer(c){
   }
   STAGES.forEach(function(s){if(c.methods[s])off.methods[s]=c.methods[s];});
   off.estimate=!!c.estimate;
+  // 이 계약에서 체크를 바꾼 단계는 담당자에게 기억: 기관 기본값보다 뺀 것 = 빼는 서류, 더 넣은 것 = 넣는 서류
+  off.extras=off.extras||{};off.drops=off.drops||{};
+  STAGES.forEach(function(s){
+    var ov=(c.docChecks||{})[s];if(!ov||!Object.keys(ov).length)return;
+    var base=docsFor(c,s,true).filter(function(d){return !d.info;}).map(function(d){return d.t;});
+    var fin=checkedDocs(c,s);
+    var dr=base.filter(function(x){return fin.indexOf(x)<0;}),ex=fin.filter(function(x){return base.indexOf(x)<0;});
+    if(dr.length)off.drops[s]=dr;else delete off.drops[s];
+    if(ex.length)off.extras[s]=ex;else delete off.extras[s];
+  });
 }
 async function saveContract(reason){
   if(!DATA){if(!accessToken)showLoginPop('저장하려면 구글 로그인이 필요해요.<br>로그인한 뒤 [저장]을 다시 눌러 주세요. 입력한 내용은 그대로 남습니다.');else alert('계약 대장을 불러오는 중입니다. 잠시 후 다시 눌러 주세요.');return;}
@@ -947,7 +1004,8 @@ function renderOfficers(){
       '<label>부서<input data-i="'+i+'" data-k="dept" value="'+esc(o.dept)+'"></label>'+
       '<label>담당자<input data-i="'+i+'" data-k="name" value="'+esc(o.name)+'"></label>';
     STAGES.forEach(function(s){h+='<label>'+s+' 제출'+methodSelectHtml('data-i="'+i+'" data-k="m.'+s+'"',(o.methods||{})[s]||'')+'</label>';});
-    STAGES.forEach(function(s){h+='<label>'+s+' 추가 서류 (쉼표로)<input data-i="'+i+'" data-k="x.'+s+'" value="'+esc(((o.extras||{})[s]||[]).join(', '))+'"></label>';});
+    STAGES.forEach(function(s){h+='<label>'+s+' 넣는 서류 (쉼표로)<input data-i="'+i+'" data-k="x.'+s+'" value="'+esc(((o.extras||{})[s]||[]).join(', '))+'"></label>';});
+    STAGES.forEach(function(s){h+='<label>'+s+' 빼는 서류 (쉼표로)<input data-i="'+i+'" data-k="d.'+s+'" value="'+esc(((o.drops||{})[s]||[]).join(', '))+'"></label>';});
     STAGES.forEach(function(s){h+='<label>'+s+' 부수<input inputmode="numeric" data-i="'+i+'" data-k="c.'+s+'" value="'+esc((o.copies||{})[s]||'')+'" placeholder="1"></label>';});
     h+='<label class="chk"><input type="checkbox" data-i="'+i+'" data-k="estimate"'+(o.estimate?' checked':'')+'> 견적서 요청하는 담당자</label>'+
       '<label class="wide">착공 내역서 양식 (용역 건, 담당자마다 다름: 양식 설명·예시 파일 위치)<input data-i="'+i+'" data-k="naeForm" value="'+esc(o.naeForm||'')+'" placeholder="예: 계약 내역서 받아 낙찰률 90%로, 예시 파일 위치 …"></label>'+
@@ -959,7 +1017,8 @@ function renderOfficers(){
 function collectOfficers(){
   document.querySelectorAll('#off-list [data-i]').forEach(function(el){
     var o=DATA.officers[+el.dataset.i],k=el.dataset.k,v=el.type==='checkbox'?el.checked:el.value.trim();
-    o.methods=o.methods||{};o.extras=o.extras||{};o.copies=o.copies||{};
+    o.methods=o.methods||{};o.extras=o.extras||{};o.copies=o.copies||{};o.drops=o.drops||{};
+    if(k.indexOf('d.')===0){var b=v?v.split(',').map(function(x){return x.trim();}).filter(Boolean):[];if(b.length)o.drops[k.slice(2)]=b;else delete o.drops[k.slice(2)];return;}
     if(k.indexOf('m.')===0){if(v)o.methods[k.slice(2)]=v;else delete o.methods[k.slice(2)];}
     else if(k.indexOf('x.')===0){var a=v?v.split(',').map(function(x){return x.trim();}).filter(Boolean):[];if(a.length)o.extras[k.slice(2)]=a;else delete o.extras[k.slice(2)];}
     else if(k.indexOf('c.')===0){if(num(v)>1)o.copies[k.slice(2)]=num(v);else delete o.copies[k.slice(2)];}
