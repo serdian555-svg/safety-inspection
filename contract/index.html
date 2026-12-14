@@ -121,7 +121,14 @@ th,td{border-bottom:1px solid var(--hair);padding:8px 8px;text-align:left;vertic
 th{background:transparent;font-size:13px;font-weight:600;color:var(--sub);border-bottom:2px solid var(--deep)}
 tr.click:hover{background:var(--pri2);cursor:pointer}
 td.num{text-align:right;white-space:nowrap}
-#db-body td:first-child,#db-body td:nth-child(3){white-space:nowrap}
+#db-body td{white-space:nowrap}
+#db-body td:nth-child(2){white-space:normal;min-width:260px}
+#db-body td:nth-child(4),#db-body td:nth-child(5){white-space:normal;min-width:120px}
+#pg-db table{font-size:13px}
+#pg-db th{white-space:nowrap}
+.chg{color:var(--bad)}
+#db-body tr.done td{color:#a3a3a3}
+#db-body tr.done .chg{color:#dba3a3}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 .toolbar input,.toolbar select{width:auto}
 .hide{display:none!important}
@@ -274,7 +281,7 @@ details summary{cursor:pointer;color:var(--pri);font-weight:600}
   </div>
   <div style="overflow-x:auto">
   <table>
-    <thead><tr><th>번호</th><th>계약명</th><th>기관</th><th>발주 부서</th><th class="num">대가</th><th>계약기간</th><th>횟수</th><th>진행</th></tr></thead>
+    <thead><tr><th>번호</th><th>계약명</th><th>기관</th><th>발주기관 · 담당자</th><th>계약부서</th><th class="num">계약금액</th><th>계약일</th><th>착수일</th><th>완료(예정)일</th><th class="num">횟수</th><th>실제완료일</th><th class="num">청구금액</th><th>청구 월</th><th>문서번호</th><th>진행</th></tr></thead>
     <tbody id="db-body"></tbody>
   </table>
   </div>
@@ -999,21 +1006,49 @@ function progress(c){
   return out.join(' ');
 }
 function renderDB(){
-  if(!DATA){$('db-body').innerHTML='<tr><td colspan="8">구글 로그인 후 불러옵니다.</td></tr>';return;}
+  if(!DATA){$('db-body').innerHTML='<tr><td colspan="15">구글 로그인 후 불러옵니다.</td></tr>';return;}
   var q=$('q').value.trim(),cat=$('q-cat').value,st=$('q-st').value;
   var rows=DATA.contracts.filter(function(c){
     if(cat&&c.cat!==cat)return false;
     if(st==='req'&&!STAGES.some(function(s){return (c.status||{})[s]==='요청';}))return false;
-    if(st==='open'&&(c.claimAmount||(c.status||{})['청구']==='제출'))return false;
-    if(q&&[c.no,c.title,c.agency,c.dept,c.officer].join(' ').indexOf(q)<0)return false;
+    if(st==='open'&&isClaimed(c))return false;
+    if(q&&[c.no,c.title,c.agency,c.dept,c.officer,c.legacyDocNo,dbDocNos(c)].join(' ').indexOf(q)<0)return false;
     return true;
   });
-  rows.sort(function(a,b){return String(b.no).localeCompare(String(a.no));});
+  // 진행 중인 계약을 위로, 청구 완료는 아래로 (각각 번호 큰 순)
+  rows.sort(function(a,b){return (isClaimed(a)-isClaimed(b))||String(b.no).localeCompare(String(a.no));});
   $('db-count').textContent=rows.length+'건';
   $('db-body').innerHTML=rows.map(function(c){
-    return '<tr class="click" onclick="openContract(\''+c.id+'\')"><td>'+esc(c.no)+'</td><td>'+esc(c.title)+'</td><td>'+esc(c.cat)+'</td><td>'+esc(c.agency)+(c.officer?' · '+esc(c.officer):'')+'</td><td class="num">'+(c.amount?won(num(c.amount)):'')+'</td><td style="white-space:nowrap">'+esc(c.startDate||'')+' ~ '+esc(c.endDate||'')+'</td><td>'+esc(c.visits||'')+'</td><td>'+esc(progress(c))+'</td></tr>';
+    // 변경계약이 있으면 원래 값 아래에 변경 값을 빨갛게
+    function both(orig,chg){return esc(orig)+(chg&&String(chg)!==String(orig)?'<br><span class="chg">→ '+esc(chg)+'</span>':'');}
+    var amt=c.amount?won(num(c.amount)):'',camt=c.camount?won(num(c.camount)):'';
+    var claimed=c.claimAmount||(c.status||{})['청구'];
+    return '<tr class="click'+(isClaimed(c)?' done':'')+'" onclick="openContract(\''+c.id+'\')">'+
+      '<td>'+esc(c.no)+'</td>'+
+      '<td>'+esc(c.title)+'</td>'+
+      '<td>'+esc(c.cat)+'</td>'+
+      '<td>'+esc(c.agency)+(c.officer?' · '+esc(c.officer):'')+'</td>'+
+      '<td>'+esc(c.dept&&c.dept!=='0'?c.dept:'')+'</td>'+
+      '<td class="num">'+both(amt,camt)+'</td>'+
+      '<td>'+esc(dbDate(c.contractDate))+'</td>'+
+      '<td>'+esc(dbDate(c.startDate))+'</td>'+
+      '<td>'+both(dbDate(c.endDate),dbDate(c.cendDate))+'</td>'+
+      '<td class="num">'+both(c.visits||'',c.cvisits||'')+'</td>'+
+      '<td>'+esc(dbDate(c.realEnd))+'</td>'+
+      '<td class="num">'+(c.claimAmount?won(num(c.claimAmount)):'')+'</td>'+
+      '<td>'+esc(claimed?dbMonth(c.claimMonth):'')+'</td>'+
+      '<td>'+[c.legacyDocNo||''].concat(dbDocNos(c).split('\n')).filter(Boolean).map(esc).join('<br>')+'</td>'+
+      '<td>'+esc(progress(c))+'</td></tr>';
   }).join('');
 }
+// 청구 완료 = 청구금액이 있거나 청구 단계가 "제출"
+function isClaimed(c){return (c.claimAmount||(c.status||{})['청구']==='제출')?1:0;}
+// 옛 DB 시트에서 0이 날짜로 바뀐 값(1899-12-30)·"0"은 빈칸으로
+function dbDate(v){v=String(v||'').trim();return (!v||v==='0'||v.indexOf('1899-12-')===0)?'':v;}
+// 청구 월: "2026-12", "2026.  8.   ." 등 → 2026-08
+function dbMonth(v){var m=String(v||'').match(/(\d{4})\D+(\d{1,2})/);return m?m[1]+'-'+('0'+m[2]).slice(-2):'';}
+// 앱에서 받은 단계별 공문 번호 (계약·착수·완료·청구 순)
+function dbDocNos(c){var d=c.docNos||{};return STAGES.filter(function(s){return d[s];}).map(function(s){return s+' '+String(d[s]).replace(/^공문\s*/,'');}).join('\n');}
 
 // ===== 담당자 =====
 function renderOfficers(){
