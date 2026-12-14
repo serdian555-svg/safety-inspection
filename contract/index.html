@@ -127,6 +127,15 @@ td.num{text-align:right;white-space:nowrap}
 #pg-db table{font-size:13px}
 #pg-db th{white-space:nowrap}
 .chg{color:var(--bad)}
+/* 대장 표: 화면 높이만큼의 상자 안에서 스크롤 → 가로 스크롤바가 늘 화면 아래에 보임. 제목 줄·번호·계약명 고정 */
+.db-wrap{overflow:auto;max-height:calc(100vh - 230px);min-height:300px}
+#pg-db table{border-collapse:separate;border-spacing:0}
+#pg-db thead th{position:sticky;top:0;z-index:2;background:var(--card)}
+#pg-db th:nth-child(1),#db-body td:nth-child(1){position:sticky;left:0;z-index:1;background:var(--card);min-width:64px;width:64px}
+#pg-db th:nth-child(2),#db-body td:nth-child(2){position:sticky;left:64px;z-index:1;background:var(--card);box-shadow:inset -1px 0 0 var(--hair)}
+#pg-db thead th:nth-child(1),#pg-db thead th:nth-child(2){z-index:3}
+#db-body tr.click:hover td{background:var(--pri2)}
+@media (max-width:600px){#db-body td:nth-child(2){min-width:170px}}
 #db-body tr.done td{color:#a3a3a3}
 #db-body tr.done .chg{color:#dba3a3}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
@@ -279,7 +288,7 @@ details summary{cursor:pointer;color:var(--pri);font-weight:600}
     </select>
     <span class="note" id="db-count"></span>
   </div>
-  <div style="overflow-x:auto">
+  <div class="db-wrap">
   <table>
     <thead><tr><th>번호</th><th>계약명</th><th>기관</th><th>발주기관 · 담당자</th><th>계약부서</th><th class="num">계약금액</th><th>계약일</th><th>착수일</th><th>완료(예정)일</th><th class="num">횟수</th><th>실제완료일</th><th class="num">청구금액</th><th>청구 월</th><th>문서번호</th><th>진행</th></tr></thead>
     <tbody id="db-body"></tbody>
