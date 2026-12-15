@@ -200,17 +200,18 @@ details summary{cursor:pointer;color:var(--pri);font-weight:600}
   </div>
   <div class="msg" id="officer-msg"></div>
 
-  <h3>2. K2B 계약서 내용</h3>
+  <h3>2. 계약서 내용 (K2B · 용역계약서)</h3>
   <div class="k2b-up" id="k2b-drop" ondragenter="k2bDrag(event,true)" ondragover="k2bDrag(event,true)" ondragleave="k2bDrag(event,false)" ondrop="k2bDrop(event)">
-    <label class="chk" style="gap:8px"><b>K2B 계약서 PDF 올리기</b> <span class="muted">(파일 선택 또는 이 상자에 끌어다 놓기)</span>
-      <input type="file" id="f-k2bfile" accept="application/pdf,.pdf" onchange="onK2bFile(this)" style="width:auto"></label>
-    <div class="msg" id="k2b-msg">PDF를 올리면 공사명·K2B 번호·계약일·계약기간·대가·횟수·소재지를 읽어 채웁니다. 채운 칸은 노란색으로 표시됩니다.</div>
+    <label class="chk" style="gap:8px"><b>계약서 PDF 올리기</b> <span class="muted">(K2B 계약서·용역계약서 — 하나씩 또는 둘 다 한꺼번에 · 파일 선택 또는 이 상자에 끌어다 놓기)</span>
+      <input type="file" id="f-k2bfile" accept="application/pdf,.pdf" multiple onchange="onK2bFile(this)" style="width:auto"></label>
+    <div class="msg" id="k2b-msg">PDF를 올리면 어떤 계약서인지 알아서 구분해 칸을 채웁니다. <b>K2B</b>: 공사명·K2B 번호·계약일·계약기간·대가·횟수·소재지. <b>용역계약서</b>(용역 건): 계약명(계약건명 그대로)·계약일·착수일·완료일·계약금액·발주기관·담당자·현장 — 용역 건은 용역계약서 값이 기준이라 K2B와 다르면 계약서 값으로 바꾸고 알려 줍니다. 채운 칸은 노란색으로 표시됩니다.</div>
+    <div class="msg hide" id="svc-msg"></div>
   </div>
   <div class="grid">
     <label class="wide">공사명
       <input id="f-work" oninput="onWork()"></label>
-    <label class="wide">계약명 (공사명 + 건설재해예방 기술지도)
-      <input id="f-title"></label>
+    <label class="wide">계약명 (용역계약서의 계약건명 그대로)
+      <input id="f-title"><span id="title-hint" style="font-size:12px"></span></label>
     <label>계약번호 (회사)
       <input id="f-no" oninput="onNoInput()"><span class="muted" id="no-hint" style="font-size:12px"></span></label>
     <label>K2B 번호
@@ -626,8 +627,19 @@ function toggleChange(){$('change-box').classList.toggle('hide',!$('f-changed').
 function onWork(){
   var w=$('f-work').value.trim(),t=$('f-title');
   if(!t.dataset.touched||!t.value)t.value=w?w+' 건설재해예방 기술지도':'';
+  titleHint();
 }
-function onCatChange(){fillLists();onOfficerFields();}
+// 용역명 원칙(2026-12-15 사용자): 계약명 = 용역계약서의 계약건명 그대로(띄어쓰기·"용역"까지).
+// 공사명으로 자동으로 만든 이름은 임시값이라, 용역 건이면 바꾸라고 알린다.
+function isAutoTitle(c){var w=(c.work||'').trim();return !!w&&(c.title||'').trim()===w+' 건설재해예방 기술지도';}
+function titleHint(){
+  var el=$('title-hint');if(!el)return;
+  var c={cat:$('f-cat').value,amount:num($('f-amount').value),work:$('f-work').value,title:$('f-title').value};
+  if(c.title&&isYongyeok(c)&&isAutoTitle(c)){el.style.color='var(--bad)';el.textContent='⚠ 공사명으로 만든 임시 이름이에요. 용역계약서의 계약건명을 띄어쓰기·"용역"까지 그대로 넣어 주세요.';}
+  else if(needAmount(c)){el.style.color='var(--sub)';el.textContent='용역 건이면 용역계약서에 적힌 계약건명과 똑같이 (띄어쓰기·"용역"까지)';}
+  else{el.style.color='var(--sub)';el.textContent=isYongyeok(c)?'용역계약서에 적힌 계약건명과 똑같이 (띄어쓰기·"용역"까지)':'용역이 아닌 건이라 공사명 + "건설재해예방 기술지도"로 써요 (계약서가 있으면 그 이름 그대로)';}
+}
+function onCatChange(){fillLists();onOfficerFields();titleHint();}
 function onOfficerFields(){
   var c=readForm(),off=findOfficer(c.cat,c.agency,c.officer),msg='';
   if(off){
@@ -672,7 +684,7 @@ function loadPdfJs(){
 async function pdfText(buf){
   await loadPdfJs();
   var doc=await pdfjsLib.getDocument({data:buf}).promise,page=await doc.getPage(1),tc=await page.getTextContent();
-  var it=tc.items.filter(function(i){return i.str&&i.str.trim();}).map(function(i){return {s:i.str,x:i.transform[4],y:i.transform[5],w:i.width};});
+  var it=tc.items.filter(function(i){return i.str&&i.str.trim();}).map(function(i){return {s:i.str,x:i.transform[4],y:i.transform[5],w:i.width,h:Math.abs(i.transform[3])||Math.abs(i.transform[0])||10};});
   it.sort(function(a,b){return b.y-a.y||a.x-b.x;});
   var rows=[];
   it.forEach(function(i){var r=rows.length&&rows[rows.length-1];if(r&&Math.abs(r.y-i.y)<=3)r.items.push(i);else rows.push({y:i.y,items:[i]});});
@@ -740,31 +752,41 @@ function parseK2b(t){
   r.info=info;r.cat=k2bCat(info.owner.name);
   return r;
 }
-function onK2bFile(el){var f=el.files&&el.files[0];el.value='';if(f)readK2bFile(f);}
+function onK2bFile(el){var fs=el.files?Array.prototype.slice.call(el.files):[];el.value='';if(fs.length)readContractFiles(fs);}
+// K2B 계약서·용역계약서를 한 상자에서 받는다: 내용을 보고 종류를 구분하고, K2B를 먼저 채운 뒤 용역계약서 값으로 덮는다(용역 건은 계약서가 기준).
+function isSvcText(t){var C=t.text.replace(/\s+/g,'');if(/\d{4}-[가-힣]{1,6}[A-Z]-\d{5,7}/.test(C)&&/사업개시번호/.test(C))return false;return /계약건명/.test(C)&&/(계약일자|착수일자|완수일자)/.test(C);}
+async function readContractFiles(files){
+  askLoginOnce();
+  var km=$('k2b-msg'),sm=$('svc-msg');km.className='msg';km.textContent='읽는 중…';sm.className='msg hide';sm.innerHTML='';
+  var k2b=[],svc=[],bad=[];
+  for(var i=0;i<files.length;i++){
+    var f=files[i];
+    if(!/\.pdf$/i.test(f.name)&&f.type!=='application/pdf'){bad.push(f.name+' (PDF 아님)');continue;}
+    try{
+      var t=await pdfText(await f.arrayBuffer());
+      if(isSvcText(t)){var s=parseSvc(t);if(s.title||s.g2bNo||s.contractDate)svc.push({r:s,name:f.name});else bad.push(f.name+' (용역계약서 칸을 읽지 못함)');}
+      else{var r=parseK2b(t);if(r.k2b||r.work)k2b.push({r:r,name:f.name});else bad.push(f.name+' (K2B 계약서도 용역계약서도 아님 — 글자를 고를 수 있는 PDF인지 확인. 사진·캡처·스캔본은 못 읽어요)');}
+    }catch(e){bad.push(f.name+' ('+e.message+')');}
+  }
+  if(k2b.length)applyK2b(k2b[0].r,k2b[0].name);
+  if(svc.length){applySvc(svc[0].r,svc[0].name);sm.classList.remove('hide');}
+  if(!k2b.length){km.className=svc.length?'msg hide':'msg bad';km.innerHTML='';}
+  var extra=[];if(k2b.length>1)extra.push('K2B 계약서가 '+k2b.length+'개라 첫 번째('+k2b[0].name+')만 썼어요.');if(svc.length>1)extra.push('용역계약서가 '+svc.length+'개라 첫 번째('+svc[0].name+')만 썼어요.');
+  if(bad.length||extra.length){var w=document.createElement('div');w.className='msg '+(k2b.length||svc.length?'warn':'bad');w.innerHTML=(bad.length?'읽지 못한 파일: '+bad.map(esc).join(', '):'')+(bad.length&&extra.length?'<br>':'')+extra.map(esc).join('<br>');(svc.length?sm:km).appendChild(w);}
+}
 // 끌어다 놓기: 파란 점선 상자에 놓으면 올리기. 상자 밖에 놓은 파일은 브라우저가 열지 않게 막는다.
 function k2bDrag(e,on){
-  e.preventDefault();e.stopPropagation();var box=$('k2b-drop');
+  e.preventDefault();e.stopPropagation();var box=(e.currentTarget&&e.currentTarget.classList&&e.currentTarget.classList.contains('k2b-up'))?e.currentTarget:$('k2b-drop');
   if(!on&&e.type==='dragleave'&&e.relatedTarget&&box.contains(e.relatedTarget))return; // 상자 안의 글자·버튼 위로 옮길 때는 유지
   box.classList.toggle('over',on);
 }
 function k2bDrop(e){
   k2bDrag(e,false);
   var fs=e.dataTransfer&&e.dataTransfer.files;if(!fs||!fs.length)return;
-  var f=fs[0];
-  if(!/\.pdf$/i.test(f.name)&&f.type!=='application/pdf'){var m=$('k2b-msg');m.className='msg bad';m.textContent='PDF 파일만 올릴 수 있습니다: '+f.name;return;}
-  readK2bFile(f);
+  readContractFiles(Array.prototype.slice.call(fs));
 }
 window.addEventListener('dragover',function(e){e.preventDefault();});
 window.addEventListener('drop',function(e){e.preventDefault();});
-async function readK2bFile(f){
-  askLoginOnce();
-  var msg=$('k2b-msg');msg.className='msg';msg.textContent='읽는 중…';
-  try{
-    var t=await pdfText(await f.arrayBuffer()),r=parseK2b(t);
-    if(!r.k2b&&!r.work)throw new Error('K2B 기술지도계약서 내용을 찾지 못했습니다. K2B에서 출력한 PDF인지 확인해 주세요.');
-    applyK2b(r,f.name);
-  }catch(e){msg.className='msg bad';msg.textContent='읽기 실패: '+e.message;}
-}
 function applyK2b(r,fname){
   var done=[],warn=[];
   function put(id,v,label,money){if(v===undefined||v==='')return;var el=$(id);el.value=money?won(v):v;el.classList.add('k2b');done.push(label);}
@@ -786,6 +808,69 @@ function applyK2b(r,fname){
     '<br>발주 부서·계약 부서·담당자·회당 단가는 K2B에 없어서 직접 넣어 주세요.'+
     (warn.length?'<div class="msg warn">⚠ '+warn.map(esc).join('<br>⚠ ')+'</div>':'');
 }
+// ===== 용역계약서 (나라장터 등) 읽기 =====
+// 용역 건은 K2B가 아니라 용역계약서 내용이 기준이다 (사용자 지시). 계약명은 계약건명을 띄어쓰기까지 그대로 (2026-12-15).
+// 예시: 해양수산연구원 홍해삼(26-105) 용역계약서 — "계약건명 :", "계약일자 : 2026/10/27", "계약금액 : 육십사만원 (₩ 640,000)",
+//       "착수일자 :", "금차완수일자 :", "총완수일자 :", "계약번호 : R26TA02358143-00", <발주처> "기관명 :", "담당 : 조소현 ( Tel: 064-710-8487 )", "현장 :"
+function parseSvc(t){
+  var F=t.text,C=F.replace(/\s+/g,''),m,r={};
+  function lab(s){return s.replace(/[\s:：]/g,'');}
+  // 항목 이름 오른쪽 같은 줄 글자. 글자 조각 사이가 붙어 있으면 띄우지 않는다 (계약건명 띄어쓰기를 계약서와 똑같이)
+  function right(name,stopRe){
+    var L=t.items.find(function(i){return lab(i.s).indexOf(name)===0;});if(!L)return '';
+    var own=L.s.replace(/^[^:：]*[:：]?/,'');   // "계약건명 : 값"처럼 한 조각에 붙어 있는 경우
+    if(lab(L.s)===name||!/[:：]/.test(L.s))own='';
+    var row=t.items.filter(function(i){return i!==L&&i.x>L.x&&Math.abs(i.y-L.y)<=3;}).sort(function(a,b){return a.x-b.x;});
+    var s=own.trim(),px=null;
+    for(var k=0;k<row.length;k++){
+      var i=row[k],str=i.s;
+      if(stopRe&&stopRe.test(lab(str)))break;
+      if(!s&&/^[:：]\s*$/.test(str.trim())){px=i.x+i.w;continue;}
+      var gap=px===null?99:i.x-px;
+      s+=(s&&gap>(i.h||10)*0.2&&!/\s$/.test(s)&&!/^\s/.test(str)?' ':'')+str;
+      px=i.x+i.w;
+    }
+    return s.replace(/^[\s:：]+/,'').replace(/\s+/g,' ').trim();
+  }
+  function ymd(re){var x=re.exec(C);return x?k2bDate(x[1],x[2],x[3]):'';}
+  r.title=right('계약건명');
+  r.contractDate=ymd(/계약일자:?(\d{4})[\/.\-년](\d{1,2})[\/.\-월](\d{1,2})/);
+  r.startDate=ymd(/착수일자:?(\d{4})[\/.\-년](\d{1,2})[\/.\-월](\d{1,2})/);
+  r.endDate=ymd(/총완수일자:?(\d{4})[\/.\-년](\d{1,2})[\/.\-월](\d{1,2})/)||ymd(/금차완수일자:?(\d{4})[\/.\-년](\d{1,2})[\/.\-월](\d{1,2})/);
+  if((m=/계약금액:?[^₩\\\d]{0,30}[₩\\]?\(?₩?([\d,]{4,})/.exec(C)))r.amount=num(m[1]);
+  if((m=/계약번호:?([A-Z0-9]{6,}(?:-\d{1,3})?)/.exec(C)))r.g2bNo=m[1];
+  r.agency=right('기관명',/^(계약관|담당)/);
+  if((m=/담\s*당\s*[:：]\s*([가-힣]{2,4})\s*\(?\s*Tel/i.exec(F))||(m=/담\s*당\s*자\s*[:：]?\s*([가-힣]{2,4})(?=\s|$)/.exec(F)))r.officer=m[1];
+  if((m=/Tel\s*[:：]?\s*([\d\-]{9,})/i.exec(F)))r.tel=m[1];
+  r.site=right('현장');
+  r.method=right('계약방법',/^(계약번호|관리번호|조항호|공동도급)/);
+  r.cat=r.agency?k2bCat(r.agency):'';
+  return r;
+}
+function applySvc(r,fname){
+  var done=[],diff=[];
+  function put(id,v,label,money){
+    if(v===undefined||v===''||v===null)return;
+    var el=$(id),old=el.value.trim(),nv=money?won(v):String(v);
+    if(old&&old!==nv)diff.push(label+': '+old+' → '+nv);
+    el.value=nv;el.classList.add('k2b');done.push(label);
+  }
+  if(r.cat&&r.cat!=='민간'&&r.cat!==$('f-cat').value){diff.push('기관 구분: '+(CAT_FULL[$('f-cat').value]||$('f-cat').value)+' → '+(CAT_FULL[r.cat]||r.cat)+' (발주처 "'+r.agency+'"로 추정)');$('f-cat').value=r.cat;$('f-cat').classList.add('k2b');onCatChange();}
+  put('f-title',r.title,'계약명');if(r.title)$('f-title').dataset.touched='1';
+  put('f-cdate',r.contractDate,'계약일');put('f-sdate',r.startDate,'착수일(계약 시작)');put('f-edate',r.endDate,'완료일(계약 종료)');
+  put('f-amount',r.amount,'계약금액(대가)',true);
+  put('f-agency',r.agency,'발주 부서');put('f-officer',r.officer,'담당자');
+  // 현장: 용역계약서는 "○○시 ○○면"처럼 짧게 적혀 있는 경우가 많아, 소재지가 비어 있을 때만 채운다
+  if(r.site){var os=$('f-site').value.trim();if(!os)put('f-site',r.site,'현장');else if(os.replace(/\s+/g,'')!==r.site.replace(/\s+/g,''))diff.push('현장(그대로 둠): 지금 "'+os+'" / 용역계약서 "'+r.site+'"');}
+  readForm();
+  cur.svcInfo={fileName:fname,readAt:new Date().toISOString(),g2bNo:r.g2bNo||'',tel:r.tel||'',method:r.method||'',title:r.title||''};
+  dirty=true;onOfficerFields();recalc();
+  var need=['계약명','계약일','착수일(계약 시작)','완료일(계약 종료)','계약금액(대가)'].filter(function(x){return done.indexOf(x)<0;});
+  $('svc-msg').className='msg';
+  $('svc-msg').innerHTML=(r.title?'계약명: <b>'+esc(r.title)+'</b> — 계약서와 글자·띄어쓰기가 같은지 한 번 봐 주세요.':'')+
+    (diff.length?'<div class="msg warn">K2B·입력값과 달라 계약서 값으로 바꿨어요:<br>• '+diff.map(esc).join('<br>• ')+'</div>':'')+
+    (need.length?'<div class="msg warn">⚠ '+need.map(esc).join(', ')+'을(를) 읽지 못했습니다. 직접 넣어 주세요.</div>':'');
+}
 function renderK2bInfo(c){
   var i=c&&c.k2bInfo,box=$('k2b-info');
   if(!i){box.classList.add('hide');return;}
@@ -803,7 +888,7 @@ document.addEventListener('change',function(e){if(e.target.id==='f-cat')e.target
 
 // ===== 계산 =====
 function recalc(){
-  autoNo();
+  autoNo();titleHint();
   var c=readForm(),h=[],warn=[];
   var amt=num(c.amount),v=num(c.visits),unit=num(c.unit);
   var yong=isYongyeok(c);
@@ -911,6 +996,7 @@ function stageOpen(c,s){
 function toggleStage(s){if(!cur)return;openState[s]=!stageOpen(cur,s);renderStages();}
 function requestStage(s){
   readForm();
+  if(isYongyeok(cur)&&isAutoTitle(cur)&&!confirm('계약명이 공사명으로 만든 임시 이름이에요.\n지금: '+cur.title+'\n\n서류에는 용역계약서의 계약건명이 그대로 들어가야 합니다.\n[취소]를 누르고 계약명을 고치세요. 이대로 작성 요청할까요?')){$('f-title').focus();return;}
   if(checkedDocs(cur,s).some(function(t){return /^공문/.test(t);})&&!cur.docNos[s])assignNo(s,true);
   cur.status[s]='요청';cur.requestedAt=cur.requestedAt||{};cur.requestedAt[s]=new Date().toISOString();
   // 처리 도구가 그대로 따를 서식 목록(PDF 순서)
@@ -1180,7 +1266,7 @@ function init(){
   $('f-cat').innerHTML=CATS.map(function(x){return '<option value="'+x+'">'+CAT_FULL[x]+'</option>';}).join('');
   var co=CATS.map(function(x){return '<option value="'+x+'">'+x+'</option>';}).join('');
   $('q-cat').innerHTML+=co;$('o-cat').innerHTML+=co;
-  $('f-title').addEventListener('input',function(){this.dataset.touched='1';});
+  $('f-title').addEventListener('input',function(){this.dataset.touched='1';titleHint();});
   $('f-estimate').addEventListener('change',function(){this.dataset.touched='1';});
   document.addEventListener('input',function(e){if(e.target.closest&&e.target.closest('#pg-edit'))dirty=true;});
   window.addEventListener('beforeunload',function(e){if(dirty){e.preventDefault();e.returnValue='';}});
