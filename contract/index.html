@@ -1006,9 +1006,17 @@ function requestStage(s){
 function setStatus(s,v){readForm();cur.status[s]=v;renderStages();dirty=true;}
 function assignNo(s,silent){
   // 공문 번호 = 공문 <계약 연도>-<계약번호 네 자리>-<단계 번호>  (계약 1·착수 2·완료 3·청구 4)
+  // 계약서류 없이 바로 착수하는 건(용역 아님: 제주시청, 서귀포 300만원 미만)은 한 칸씩 당겨 착수 1·완료 2·청구 3 (2026-12-15 사용자)
   var m=/^\s*(\d{2})-0*(\d+)\s*$/.exec($('f-no').value||'');
   if(!m){if(!silent)alert('계약번호(회사)를 먼저 넣어 주세요. 예: 26-110');return;}
-  var no='공문 20'+m[1]+'-'+m[2].padStart(4,'0')+'-'+(STAGES.indexOf(s)+1);
+  var c=readForm(),n=STAGES.indexOf(s)+1;
+  if(!isYongyeok(c)&&!needAmount(c)){
+    if(n===1){if(!silent)alert('용역이 아닌 건(제주시청, 서귀포 300만원 미만)은 계약 공문이 없어 번호를 주지 않아요. 착수 공문이 -1이에요.');return;}
+    n--;
+  }
+  // 앞 단계에서 이미 쓴 번호보다 작거나 같으면 그다음 번호로 (예: 규칙 전에 착수 -2로 낸 26-113 → 완료 -3·청구 -4)
+  STAGES.slice(0,STAGES.indexOf(s)).forEach(function(p){var x=/-(\d+)\s*$/.exec(c.docNos[p]||'');if(x&&+x[1]>=n)n=+x[1]+1;});
+  var no='공문 20'+m[1]+'-'+m[2].padStart(4,'0')+'-'+n;
   var old=$('n-'+s).value;
   if(old===no)return;
   if(old&&(silent||!confirm(s+' 공문 번호가 이미 있습니다.\n지금: '+old+'\n새 번호: '+no+'\n바꿀까요?')))return;
